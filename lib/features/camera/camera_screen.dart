@@ -339,7 +339,6 @@ class _CameraScreenState extends State<CameraScreen>
                 onOpenFilters: () => _showToolSheet('filters'),
                 onOpenTemplates: () => _showToolSheet('templates'),
                 onOpenStickers: () => _showToolSheet('stickers'),
-                onOpenTemplates: () => _showToolSheet('templates'),
               ),
             ),
           ],
