@@ -18,7 +18,8 @@ class ImageEffectEngine {
     final sourceBytes = await File(inputPath).readAsBytes();
     final decoded = img.decodeImage(sourceBytes);
     if (decoded == null) throw const FormatException('Unsupported image format');
-    final output = decoded;
+    // Apply EXIF orientation before filters/overlays so saved output matches preview.
+    final output = img.bakeOrientation(decoded);
     _applyFilter(output, filterId, warmth);
     if (beauty > 0) _applyBeauty(output, beauty.clamp(0.0, 1.0));
     if (templateId != null && templateId != 'none') _applyFrame(output, templateId);
