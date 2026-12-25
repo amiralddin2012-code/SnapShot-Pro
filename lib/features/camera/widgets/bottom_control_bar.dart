@@ -10,6 +10,7 @@ class BottomControlBar extends StatelessWidget {
   final VoidCallback? onOpenBeauty;
   final VoidCallback? onOpenStickers;
   final VoidCallback? onOpenTemplates;
+  final VoidCallback? onOpenEffects;
   final bool isRecording;
 
   const BottomControlBar({
@@ -21,6 +22,7 @@ class BottomControlBar extends StatelessWidget {
     this.onOpenBeauty,
     this.onOpenStickers,
     this.onOpenTemplates,
+    this.onOpenEffects,
     this.isRecording = false,
   });
 
@@ -72,6 +74,15 @@ class BottomControlBar extends StatelessWidget {
                   onTap: () {
                     SoundManager.playClickSound();
                     onOpenTemplates?.call();
+                  },
+                ),
+                _ToolButton(
+                  icon: Icons.blur_on,
+                  label: AppLocalizations.of(context).locale.languageCode == 'ar'
+                      ? 'المؤثرات' : 'Effects',
+                  onTap: () {
+                    SoundManager.playClickSound();
+                    onOpenEffects?.call();
                   },
                 ),
                 _ToolButton(
