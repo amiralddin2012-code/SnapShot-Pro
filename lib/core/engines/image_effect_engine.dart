@@ -104,9 +104,9 @@ class ImageEffectEngine {
           final blend = math.max(0.0, (luminance - 0.48)) * 0.28;
           if (blend <= 0) continue;
           image.setPixelRgb(x, y,
-            _clamp8(p.r * (1 - blend) + q.r * blend + 8 * blend),
-            _clamp8(p.g * (1 - blend) + q.g * blend + 8 * blend),
-            _clamp8(p.b * (1 - blend) + q.b * blend + 8 * blend));
+            _clamp8(p.r.toDouble() * (1 - blend) + q.r.toDouble() * blend + 8 * blend),
+            _clamp8(p.g.toDouble() * (1 - blend) + q.g.toDouble() * blend + 8 * blend),
+            _clamp8(p.b.toDouble() * (1 - blend) + q.b.toDouble() * blend + 8 * blend));
         }
       }
       return;
@@ -120,10 +120,10 @@ class ImageEffectEngine {
           final dx = (x - cx) / maxDistance;
           final dy = (y - cy) / maxDistance;
           final distance = math.sqrt(dx * dx + dy * dy);
-          final factor = (1 - 0.42 * math.pow(distance, 1.7)).clamp(0.55, 1.0);
+          final factor = (1 - 0.42 * math.pow(distance, 1.7)).clamp(0.55, 1.0).toDouble();
           final p = image.getPixel(x, y);
-          image.setPixelRgb(x, y, _clamp8(p.r * factor),
-            _clamp8(p.g * factor), _clamp8(p.b * factor));
+          image.setPixelRgb(x, y, _clamp8(p.r.toDouble() * factor),
+            _clamp8(p.g.toDouble() * factor), _clamp8(p.b.toDouble() * factor));
         }
       }
       return;
@@ -134,8 +134,8 @@ class ImageEffectEngine {
         for (var x = 0; x < width; x++) {
           final noise = (((x * 374761393 + y * 668265263) ^ ((x + y) * 1442695041)) & 31) - 15;
           final p = image.getPixel(x, y);
-          image.setPixelRgb(x, y, _clamp8(p.r + noise),
-            _clamp8(p.g + noise), _clamp8(p.b + noise));
+          image.setPixelRgb(x, y, _clamp8(p.r.toDouble() + noise),
+            _clamp8(p.g.toDouble() + noise), _clamp8(p.b.toDouble() + noise));
         }
       }
     }
