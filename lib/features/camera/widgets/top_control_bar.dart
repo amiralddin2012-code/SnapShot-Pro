@@ -103,9 +103,12 @@ void _showSettings(BuildContext context) {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('لغة التطبيق', style: TextStyle(color: Colors.white, fontSize: 18)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              AppLocalizations.of(context).locale.languageCode == 'ar' ? 'لغة التطبيق' : 'App language',
+              style: const TextStyle(color: Colors.white, fontSize: 18),
+            ),
           ),
           for (final item in const [
             ('ar', 'العربية'), ('en', 'English'), ('fr', 'Français'),
@@ -135,14 +138,21 @@ void _showTimer(BuildContext context, CameraProvider provider) {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('مؤقت التصوير', style: TextStyle(color: Colors.white, fontSize: 18)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              AppLocalizations.of(context).locale.languageCode == 'ar' ? 'مؤقت التصوير' : 'Photo timer',
+              style: const TextStyle(color: Colors.white, fontSize: 18),
+            ),
           ),
           for (final seconds in [0, 3, 5, 10])
             ListTile(
-              title: Text(seconds == 0 ? 'إيقاف' : '$seconds ثوانٍ',
-                  style: const TextStyle(color: Colors.white)),
+              title: Text(
+                AppLocalizations.of(context).locale.languageCode == 'ar'
+                    ? (seconds == 0 ? 'إيقاف' : '$seconds ثوانٍ')
+                    : (seconds == 0 ? 'Off' : '$seconds seconds'),
+                style: const TextStyle(color: Colors.white),
+              ),
               trailing: provider.timerSeconds == seconds
                   ? const Icon(Icons.check, color: Colors.amber)
                   : null,
