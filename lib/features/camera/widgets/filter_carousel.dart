@@ -39,7 +39,7 @@ class FilterCatalog {
     FilterItem(id: 'dramatic', name: 'Dramatic', 
       previewColor: Color(0xFF424242), icon: Icons.contrast),
     FilterItem(id: 'retro', name: 'Retro', 
-      previewColor: Color(0xFF8D6E63), icon: Icons.vintage),
+      previewColor: Color(0xFF8D6E63), icon: Icons.history),
     FilterItem(id: 'ins_style', name: 'Ins Style', 
       previewColor: Color(0xFFE1BEE7), icon: Icons.camera_alt),
   ];
