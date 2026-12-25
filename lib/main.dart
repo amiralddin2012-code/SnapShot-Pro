@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:snapshot_pro/app.dart';
 import 'package:snapshot_pro/core/providers/app_provider.dart';
 import 'package:snapshot_pro/core/providers/camera_provider.dart';
-import 'package:snapshot_pro/l10n/app_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
