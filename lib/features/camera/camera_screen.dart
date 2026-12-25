@@ -43,7 +43,7 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _initializeCamera({bool force = false}) async {
     if (!mounted) return;
     await context.read<CameraProvider>().initializeCamera(
-      CameraLensDirection.front,
+      context.read<CameraProvider>().currentDirection,
       force: force,
     );
   }
@@ -75,8 +75,8 @@ class _CameraScreenState extends State<CameraScreen>
     });
     final provider = context.read<CameraProvider>();
     provider.focusOnPoint(Offset(
-      (details.localPosition.dx / size.width).clamp(0.0, 1.0),
-      (details.localPosition.dy / size.height).clamp(0.0, 1.0),
+      (details.localPosition.dx / size.width).clamp(0.0, 1.0).toDouble(),
+      (details.localPosition.dy / size.height).clamp(0.0, 1.0).toDouble(),
     ));
     SoundManager.playFocusSound();
     Future.delayed(const Duration(seconds: 2), () {
