@@ -14,6 +14,7 @@ class ImageEffectEngine {
     double warmth = 0,
     String? templateId,
     String? stickerId,
+    String? effectId,
   }) async {
     final sourceBytes = await File(inputPath).readAsBytes();
     final decoded = img.decodeImage(sourceBytes);
@@ -22,6 +23,7 @@ class ImageEffectEngine {
     final output = img.bakeOrientation(decoded);
     _applyFilter(output, filterId, warmth);
     if (beauty > 0) _applyBeauty(output, beauty.clamp(0.0, 1.0));
+    if (effectId != null && effectId != 'none') _applyCreativeEffect(output, effectId);
     if (templateId != null && templateId != 'none') _applyFrame(output, templateId);
     if (stickerId != null && stickerId != 'none') _applySticker(output, stickerId);
     final separator = inputPath.lastIndexOf(Platform.pathSeparator);
@@ -78,6 +80,67 @@ class ImageEffectEngine {
     }
   }
 
+  /// Additional finishing effects applied after the base color filter.
+  /// The algorithms are deterministic and bounded to avoid extreme artifacts.
+  void _applyCreativeEffect(img.Image image, String id) {
+    final width = image.width;
+    final height = image.height;
+    if (id == 'fade' || id == 'matte') {
+      for (final p in image) {
+        p
+          ..r = _clamp8(p.r * 0.88 + 25)
+          ..g = _clamp8(p.g * 0.88 + 25)
+          ..b = _clamp8(p.b * 0.88 + 25);
+      }
+      return;
+    }
+    if (id == 'glow') {
+      final blurred = img.gaussianBlur(image, radius: math.max(2, math.min(width, height) ~/ 90));
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final p = image.getPixel(x, y);
+          final q = blurred.getPixel(x, y);
+          final luminance = (p.r * 0.2126 + p.g * 0.7152 + p.b * 0.0722) / 255;
+          final blend = math.max(0.0, (luminance - 0.48)) * 0.28;
+          if (blend <= 0) continue;
+          image.setPixelRgb(x, y,
+            _clamp8(p.r * (1 - blend) + q.r * blend + 8 * blend),
+            _clamp8(p.g * (1 - blend) + q.g * blend + 8 * blend),
+            _clamp8(p.b * (1 - blend) + q.b * blend + 8 * blend));
+        }
+      }
+      return;
+    }
+    if (id == 'vignette') {
+      final cx = (width - 1) / 2;
+      final cy = (height - 1) / 2;
+      final maxDistance = math.sqrt(cx * cx + cy * cy);
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final dx = (x - cx) / maxDistance;
+          final dy = (y - cy) / maxDistance;
+          final distance = math.sqrt(dx * dx + dy * dy);
+          final factor = (1 - 0.42 * math.pow(distance, 1.7)).clamp(0.55, 1.0);
+          final p = image.getPixel(x, y);
+          image.setPixelRgb(x, y, _clamp8(p.r * factor),
+            _clamp8(p.g * factor), _clamp8(p.b * factor));
+        }
+      }
+      return;
+    }
+    if (id == 'grain') {
+      // Fixed seed gives consistent output for the same pixel coordinates.
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final noise = (((x * 374761393 + y * 668265263) ^ ((x + y) * 1442695041)) & 31) - 15;
+          final p = image.getPixel(x, y);
+          image.setPixelRgb(x, y, _clamp8(p.r + noise),
+            _clamp8(p.g + noise), _clamp8(p.b + noise));
+        }
+      }
+    }
+  }
+
   /// Conservative skin-tone selective smoothing. It preserves non-skin areas
   /// and blends a low-radius Gaussian image only where skin-color heuristics match.
   void _applyBeauty(img.Image image, double amount) {
@@ -107,27 +170,45 @@ class ImageEffectEngine {
 
 
   void _applyFrame(img.Image image, String id) {
-    final thickness = math.max(3, (math.min(image.width, image.height) * 0.012).round());
+    final shortSide = math.min(image.width, image.height);
+    final thickness = math.max(3, (shortSide * 0.014).round());
     final gold = id == 'gold';
     final film = id == 'film';
-    final r = gold ? 225 : 245;
-    final g = gold ? 184 : 245;
-    final b = gold ? 72 : 245;
+    final instant = id == 'instant';
+    final classic = id == 'classic';
+    final edgeR = gold ? 218 : (classic || instant ? 250 : 238);
+    final edgeG = gold ? 176 : (classic || instant ? 250 : 238);
+    final edgeB = gold ? 70 : (classic || instant ? 250 : 238);
+
     for (var y = 0; y < image.height; y++) {
       for (var x = 0; x < image.width; x++) {
-        final edge = x < thickness || y < thickness ||
-            x >= image.width - thickness || y >= image.height - thickness;
-        if (edge) image.setPixelRgb(x, y, r, g, b);
+        final left = x < thickness;
+        final right = x >= image.width - thickness;
+        final top = y < thickness;
+        final bottom = y >= image.height - (instant ? thickness * 5 : thickness);
+        if (left || right || top || bottom) {
+          image.setPixelRgb(x, y, edgeR, edgeG, edgeB);
+        }
       }
     }
     if (film) {
-      final hole = math.max(2, thickness ~/ 3);
-      final step = thickness * 2;
-      for (var x = thickness; x < image.width - thickness; x += step) {
-        for (var y = 0; y < hole; y++) {
-          image.setPixelRgb(x, y + thickness, 25, 25, 25);
-          image.setPixelRgb(x, image.height - thickness + y, 25, 25, 25);
+      final holeHeight = math.max(2, thickness ~/ 2);
+      final holeWidth = math.max(4, thickness);
+      final step = thickness * 3;
+      for (var x = thickness * 2; x < image.width - thickness * 2; x += step) {
+        for (var yy = 0; yy < holeHeight; yy++) {
+          for (var xx = 0; xx < holeWidth; xx++) {
+            image.setPixelRgb(x + xx, thickness + yy, 24, 24, 24);
+            image.setPixelRgb(x + xx, image.height - thickness + yy, 24, 24, 24);
+          }
         }
+      }
+    }
+    if (instant) {
+      // A subtle inner keyline makes the Polaroid-style frame read clearly.
+      final inner = thickness + math.max(2, thickness ~/ 3);
+      for (var x = inner; x < image.width - inner; x++) {
+        image.setPixelRgb(x, inner, 215, 215, 215);
       }
     }
   }
