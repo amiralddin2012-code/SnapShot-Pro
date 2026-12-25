@@ -61,7 +61,7 @@ class TopControlBar extends StatelessWidget {
       case FlashMode.off: return Icons.flash_off;
       case FlashMode.auto: return Icons.flash_auto;
       case FlashMode.always: return Icons.flash_on;
-      case FlashMode.torch: return Icons.torch;
+      case FlashMode.torch: return Icons.flashlight_on;
     }
   }
 }
