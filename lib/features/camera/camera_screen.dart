@@ -694,7 +694,7 @@ class _LiveGrainPainter extends CustomPainter {
       for (var x = 7; x < size.width; x += 19) {
         final selector = ((x * 31 + y * 17) % 7);
         paint.color = Colors.white.withOpacity(selector < 2 ? .18 : .07);
-        canvas.drawPoints(PointMode.points, [Offset(x.toDouble(), y.toDouble())], paint);
+        canvas.drawCircle(Offset(x.toDouble(), y.toDouble()), 0.65, paint);
       }
     }
   }
