@@ -115,7 +115,7 @@ class CameraProvider extends ChangeNotifier {
   Future<void> focusOnPoint(Offset normalizedPoint) async {
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
-    final point = Offset(normalizedPoint.dx.clamp(0.0, 1.0), normalizedPoint.dy.clamp(0.0, 1.0));
+    final point = Offset(normalizedPoint.dx.clamp(0.0, 1.0).toDouble(), normalizedPoint.dy.clamp(0.0, 1.0));
     try {
       await controller.setFocusPoint(point);
       await controller.setFocusMode(FocusMode.auto);
@@ -142,7 +142,7 @@ class CameraProvider extends ChangeNotifier {
   }
 
   void setBeautyLevel(double level) {
-    _beautyLevel = level.clamp(0.0, 1.0);
+    _beautyLevel = level.clamp(0.0, 1.0).toDouble();
     notifyListeners();
   }
 
