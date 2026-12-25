@@ -156,7 +156,7 @@ class CameraProvider extends ChangeNotifier {
   }
 
   void setTimerSeconds(int seconds) {
-    _timerSeconds = seconds.clamp(0, 10);
+    _timerSeconds = seconds.clamp(0, 10).toInt();
     notifyListeners();
   }
 
