@@ -10,7 +10,7 @@ class CameraProvider extends ChangeNotifier {
   String? _cameraError;
   CameraLensDirection _currentDirection = CameraLensDirection.front;
   FlashMode _flashMode = FlashMode.off;
-  double _beautyLevel = 0.5;
+  double _beautyLevel = 0.0;
   String _currentFilter = 'original';
   bool _gridEnabled = false;
   int _timerSeconds = 0;
