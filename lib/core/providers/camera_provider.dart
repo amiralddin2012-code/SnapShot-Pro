@@ -12,6 +12,8 @@ class CameraProvider extends ChangeNotifier {
   FlashMode _flashMode = FlashMode.off;
   double _beautyLevel = 0.5;
   String _currentFilter = 'original';
+  bool _gridEnabled = false;
+  int _timerSeconds = 0;
   bool _disposed = false;
 
   bool get isCameraInitialized => _isCameraInitialized;
@@ -23,6 +25,8 @@ class CameraProvider extends ChangeNotifier {
   FlashMode get flashMode => _flashMode;
   double get beautyLevel => _beautyLevel;
   String get currentFilter => _currentFilter;
+  bool get gridEnabled => _gridEnabled;
+  int get timerSeconds => _timerSeconds;
   CameraController? get cameraController => _cameraController;
 
   Future<void> initializeCamera(CameraLensDirection direction, {bool force = false}) async {
@@ -143,6 +147,16 @@ class CameraProvider extends ChangeNotifier {
 
   void setBeautyLevel(double level) {
     _beautyLevel = level.clamp(0.0, 1.0).toDouble();
+    notifyListeners();
+  }
+
+  void toggleGrid() {
+    _gridEnabled = !_gridEnabled;
+    notifyListeners();
+  }
+
+  void setTimerSeconds(int seconds) {
+    _timerSeconds = seconds.clamp(0, 10);
     notifyListeners();
   }
 
