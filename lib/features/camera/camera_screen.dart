@@ -264,6 +264,8 @@ class _CameraScreenState extends State<CameraScreen>
           inputPath: photo.path,
           filterId: provider.currentFilter,
           beauty: provider.beautyLevel,
+          templateId: _selectedTemplate,
+          stickerId: _selectedSticker,
         );
         if (mounted) _showPreviewScreen(processedPath);
       } catch (error) {
