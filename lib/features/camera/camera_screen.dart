@@ -319,8 +319,11 @@ class _CameraScreenState extends State<CameraScreen>
                 behavior: HitTestBehavior.opaque,
                 onTapDown: _onTapToFocus,
                 child: ColorFiltered(
-                  colorFilter: _filterColor(provider.currentFilter),
-                  child: CameraPreview(provider.cameraController!),
+                  colorFilter: _previewEffectColor(_selectedEffect),
+                  child: ColorFiltered(
+                    colorFilter: _filterColor(provider.currentFilter),
+                    child: CameraPreview(provider.cameraController!),
+                  ),
                 ),
               )
             else if (provider.cameraError != null)
@@ -333,6 +336,40 @@ class _CameraScreenState extends State<CameraScreen>
                 child: CircularProgressIndicator(color: Color(0xFFFFFC00)),
               ),
 
+            if (_selectedEffect == 'vignette')
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment.center,
+                        radius: 0.82,
+                        colors: [Colors.transparent, Colors.black.withOpacity(.52)],
+                        stops: const [0.48, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_selectedEffect == 'glow')
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment.center,
+                        radius: 0.9,
+                        colors: [Colors.white.withOpacity(.13), Colors.transparent],
+                        stops: const [0.0, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_selectedEffect == 'grain')
+              const Positioned.fill(
+                child: IgnorePointer(child: CustomPaint(painter: _LiveGrainPainter())),
+              ),
             if (_showFocusIndicator && _focusPoint != null)
               Positioned(
                 left: _focusPoint!.dx - 40,
@@ -622,6 +659,48 @@ class _CameraGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CameraGridPainter oldDelegate) => false;
+}
+
+
+ColorFilter _previewEffectColor(String? id) {
+  switch (id) {
+    case 'fade':
+      return const ColorFilter.matrix(<double>[
+        .90, 0, 0, 0, 22,
+        0, .90, 0, 0, 22,
+        0, 0, .90, 0, 22,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'matte':
+      return const ColorFilter.matrix(<double>[
+        .88, 0, 0, 0, 28,
+        0, .88, 0, 0, 28,
+        0, 0, .88, 0, 28,
+        0, 0, 0, 1, 0,
+      ]);
+    default:
+      return const ColorFilter.mode(Colors.transparent, BlendMode.dst);
+  }
+}
+
+class _LiveGrainPainter extends CustomPainter {
+  const _LiveGrainPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..strokeWidth = 1.1;
+    // A fixed lightweight pattern avoids per-frame random allocations.
+    for (var y = 8; y < size.height; y += 17) {
+      for (var x = 7; x < size.width; x += 19) {
+        final selector = ((x * 31 + y * 17) % 7);
+        paint.color = Colors.white.withOpacity(selector < 2 ? .18 : .07);
+        canvas.drawPoints(PointMode.points, [Offset(x.toDouble(), y.toDouble())], paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiveGrainPainter oldDelegate) => false;
 }
 
 ColorFilter _filterColor(String id) {
