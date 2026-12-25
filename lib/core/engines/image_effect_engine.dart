@@ -51,17 +51,27 @@ class ImageEffectEngine {
   }
 
   List<double>? _matrixFor(String id, double warmth) {
+    // Keep these coefficients aligned with CameraScreen._filterColor so the
+    // live preview and exported JPEG have the same color treatment.
     switch (id) {
-      case 'bw': return [0.213,0.715,0.072,0, 0.213,0.715,0.072,0, 0.213,0.715,0.072,0];
+      case 'bw':
+        return [0.213,0.715,0.072,0, 0.213,0.715,0.072,0, 0.213,0.715,0.072,0];
       case 'warm':
       case 'vintage':
-      case 'retro': return [1.08,0.02,0,8, 0,1.02,0,2, 0,0,0.88,-5];
-      case 'cool': return [0.94,0,0,0, 0,1.02,0,0, 0,0,1.12,8];
+      case 'retro':
+        return [1.12,0.02,0,8, 0,1.02,0,2, 0,0,0.82,-4];
+      case 'cool':
+        return [0.94,0,0,0, 0,1.02,0,0, 0,0,1.14,8];
       case 'vivid':
-      case 'ins_style': return [1.18,-0.09,-0.09,0, -0.09,1.18,-0.09,0, -0.09,-0.09,1.18,0];
-      case 'dramatic': return [1.25,0,0,-16, 0,1.25,0,-16, 0,0,1.25,-16];
+      case 'ins_style':
+        return [1.22,-0.08,-0.08,0, -0.08,1.22,-0.08,0, -0.08,-0.08,1.22,0];
+      case 'dramatic':
+        return [1.28,0,0,-18, 0,1.28,0,-18, 0,0,1.28,-18];
       case 'soft':
-      case 'natural': return [1.03,0,0,4, 0,1.03,0,4, 0,0,1.03,4];
+        return [1.06,0,0,8, 0,1.06,0,8, 0,0,1.06,8];
+      case 'natural':
+      case 'original':
+        return null;
       default:
         if (warmth == 0) return null;
         return [1,0,0,warmth*18, 0,1,0,warmth*5, 0,0,1,-warmth*12];
