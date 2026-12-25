@@ -1,0 +1,162 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:snapshot_pro/core/providers/camera_provider.dart';
+import 'package:snapshot_pro/core/utils/sound_manager.dart';
+import 'package:snapshot_pro/l10n/app_localizations.dart';
+
+class FilterItem {
+  final String id;
+  final String name;
+  final Color previewColor;
+  final IconData icon;
+  
+  const FilterItem({
+    required this.id,
+    required this.name,
+    required this.previewColor,
+    required this.icon,
+  });
+}
+
+class FilterCatalog {
+  static const List<FilterItem> filters = [
+    FilterItem(id: 'original', name: 'Original', 
+      previewColor: Colors.grey, icon: Icons.circle),
+    FilterItem(id: 'natural', name: 'Natural', 
+      previewColor: Color(0xFFFFF4E0), icon: Icons.wb_sunny),
+    FilterItem(id: 'vintage', name: 'Vintage', 
+      previewColor: Color(0xFFD4A574), icon: Icons.auto_stories),
+    FilterItem(id: 'bw', name: 'B&W', 
+      previewColor: Colors.black87, icon: Icons.brightness_6),
+    FilterItem(id: 'warm', name: 'Warm', 
+      previewColor: Color(0xFFFFB74D), icon: Icons.whatshot),
+    FilterItem(id: 'cool', name: 'Cool', 
+      previewColor: Color(0xFF64B5F6), icon: Icons.ac_unit),
+    FilterItem(id: 'vivid', name: 'Vivid', 
+      previewColor: Color(0xFFFF5252), icon: Icons.color_lens),
+    FilterItem(id: 'soft', name: 'Soft', 
+      previewColor: Color(0xFFF8BBD0), icon: Icons.blur_on),
+    FilterItem(id: 'dramatic', name: 'Dramatic', 
+      previewColor: Color(0xFF424242), icon: Icons.contrast),
+    FilterItem(id: 'retro', name: 'Retro', 
+      previewColor: Color(0xFF8D6E63), icon: Icons.vintage),
+    FilterItem(id: 'ins_style', name: 'Ins Style', 
+      previewColor: Color(0xFFE1BEE7), icon: Icons.camera_alt),
+  ];
+}
+
+class FilterCarousel extends StatefulWidget {
+  const FilterCarousel({super.key});
+
+  @override
+  State<FilterCarousel> createState() => _FilterCarouselState();
+}
+
+class _FilterCarouselState extends State<FilterCarousel> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<CameraProvider>();
+    final l10n = AppLocalizations.of(context);
+    final filters = FilterCatalog.filters;
+
+    return Container(
+      height: 70,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Colors.black54, Colors.transparent],
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l10n.filters,
+            style: const TextStyle(
+              color: Colors.white70, fontSize: 11, letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: ListView.builder(
+              controller: _controller,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              itemCount: filters.length,
+              itemBuilder: (context, index) {
+                final filter = filters[index];
+                final isSelected = provider.currentFilter == filter.id;
+                return _FilterChip(
+                  filter: filter,
+                  isSelected: isSelected,
+                  onTap: () {
+                    SoundManager.playFilterChangeSound();
+                    provider.setFilter(filter.id);
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final FilterItem filter;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _FilterChip({
+    required this.filter,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        width: 64,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: filter.previewColor.withOpacity(isSelected ? 1 : 0.6),
+          border: Border.all(
+            color: isSelected ? const Color(0xFFFFFC00) : Colors.white24,
+            width: isSelected ? 2.5 : 1,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(filter.icon, color: Colors.white, size: 22),
+            const SizedBox(height: 4),
+            Text(
+              filter.name,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 9,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
