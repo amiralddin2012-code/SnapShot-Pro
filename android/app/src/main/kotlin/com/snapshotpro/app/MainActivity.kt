@@ -17,6 +17,10 @@ class MainActivity: FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
+                if (call.method == "getSdkInt") {
+                    result.success(Build.VERSION.SDK_INT)
+                    return@setMethodCallHandler
+                }
                 if (call.method != "saveImage") {
                     result.notImplemented()
                     return@setMethodCallHandler
