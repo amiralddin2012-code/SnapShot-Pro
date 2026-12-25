@@ -17,7 +17,7 @@ class AppProvider extends ChangeNotifier {
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final languageCode = prefs.getString('language') ?? 'ar';
+      final languageCode = prefs.getString('language_v2') ?? 'ar';
       const supportedLanguages = {'ar', 'en', 'fr', 'de', 'es', 'pt'};
       _currentLocale = Locale(
         supportedLanguages.contains(languageCode) ? languageCode : 'ar',
@@ -38,7 +38,7 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('language', languageCode);
+      await prefs.setString('language_v2', languageCode);
     } catch (_) {
       // The selected language remains active for the current session.
     }
