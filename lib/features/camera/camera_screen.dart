@@ -22,6 +22,8 @@ class _CameraScreenState extends State<CameraScreen>
   late AnimationController _flashAnimation;
   Offset? _focusPoint;
   bool _showFocusIndicator = false;
+  String? _selectedTemplate;
+  String? _selectedSticker;
 
   @override
   void initState() {
@@ -65,6 +67,116 @@ class _CameraScreenState extends State<CameraScreen>
     } else if (state == AppLifecycleState.resumed) {
       _initializeCamera(force: true);
     }
+  }
+
+
+  Future<void> _showToolSheet(String tool) async {
+    final provider = context.read<CameraProvider>();
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    final Map<String, List<Map<String, String>>> choices = {
+      'filters': [
+        {'id':'original','icon':'◯','ar':'الأصلي','en':'Original'},
+        {'id':'natural','icon':'🌿','ar':'طبيعي','en':'Natural'},
+        {'id':'vintage','icon':'📷','ar':'كلاسيكي','en':'Vintage'},
+        {'id':'bw','icon':'◐','ar':'أبيض وأسود','en':'B&W'},
+        {'id':'warm','icon':'☀️','ar':'دافئ','en':'Warm'},
+        {'id':'cool','icon':'❄️','ar':'بارد','en':'Cool'},
+        {'id':'vivid','icon':'🌈','ar':'حيوي','en':'Vivid'},
+        {'id':'soft','icon':'✨','ar':'ناعم','en':'Soft'},
+        {'id':'dramatic','icon':'🌙','ar':'درامي','en':'Dramatic'},
+        {'id':'retro','icon':'🎞️','ar':'ريترو','en':'Retro'},
+      ],
+      'templates': [
+        {'id':'none','icon':'□','ar':'بدون قالب','en':'No frame'},
+        {'id':'classic','icon':'▣','ar':'إطار كلاسيكي','en':'Classic frame'},
+        {'id':'gold','icon':'✧','ar':'إطار ذهبي','en':'Gold frame'},
+        {'id':'film','icon':'▤','ar':'شريط سينمائي','en':'Film frame'},
+        {'id':'instant','icon':'▢','ar':'صورة فورية','en':'Instant photo'},
+      ],
+      'stickers': [
+        {'id':'none','icon':'○','ar':'بدون ملصق','en':'No sticker'},
+        {'id':'🐱','icon':'🐱','ar':'قطة','en':'Cat'},
+        {'id':'🐶','icon':'🐶','ar':'كلب','en':'Dog'},
+        {'id':'🐰','icon':'🐰','ar':'أرنب','en':'Rabbit'},
+        {'id':'🐼','icon':'🐼','ar':'باندا','en':'Panda'},
+        {'id':'❤️','icon':'❤️','ar':'قلب','en':'Heart'},
+        {'id':'⭐','icon':'⭐','ar':'نجمة','en':'Star'},
+        {'id':'🦋','icon':'🦋','ar':'فراشة','en':'Butterfly'},
+      ],
+    };
+    final title = tool == 'filters'
+        ? (isArabic ? 'الفلاتر' : 'Filters')
+        : tool == 'templates'
+            ? (isArabic ? 'القوالب' : 'Templates')
+            : (isArabic ? 'الملصقات' : 'Stickers');
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF202020),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 42, height: 4, decoration: BoxDecoration(
+              color: Colors.white38, borderRadius: BorderRadius.circular(4))),
+            const SizedBox(height: 16),
+            Text(title, style: const TextStyle(color: Colors.white,
+              fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 18),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: choices[tool]!.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4, mainAxisSpacing: 12, crossAxisSpacing: 10,
+                childAspectRatio: 0.9),
+              itemBuilder: (context, index) {
+                final item = choices[tool]![index];
+                final selected = tool == 'filters'
+                    ? provider.currentFilter == item['id']
+                    : tool == 'templates'
+                        ? (_selectedTemplate ?? 'none') == item['id']
+                        : (_selectedSticker ?? 'none') == item['id'];
+                return InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    if (tool == 'filters') {
+                      provider.setFilter(item['id']!);
+                    } else if (tool == 'templates') {
+                      setState(() => _selectedTemplate =
+                          item['id'] == 'none' ? null : item['id']);
+                    } else {
+                      setState(() => _selectedSticker =
+                          item['id'] == 'none' ? null : item['id']);
+                    }
+                    Navigator.pop(sheetContext);
+                  },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: selected ? const Color(0xFFFFD54F).withOpacity(.22)
+                          : Colors.white10,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: selected
+                          ? const Color(0xFFFFD54F) : Colors.white24,
+                          width: selected ? 2 : 1)),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(item['icon']!, style: const TextStyle(fontSize: 27)),
+                        const SizedBox(height: 7),
+                        Text(isArabic ? item['ar']! : item['en']!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 10)),
+                      ]),
+                  ),
+                );
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   void _onTapToFocus(TapDownDetails details) {
@@ -153,6 +265,34 @@ class _CameraScreenState extends State<CameraScreen>
                 ),
               ),
 
+
+            if (_selectedTemplate != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Container(
+                    margin: EdgeInsets.all(_selectedTemplate == 'instant' ? 22 : 12),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: _selectedTemplate == 'gold'
+                            ? const Color(0xFFFFD700) : Colors.white.withOpacity(.9),
+                        width: _selectedTemplate == 'film' ? 7 : 4),
+                      boxShadow: _selectedTemplate == 'classic'
+                          ? [BoxShadow(color: Colors.black.withOpacity(.35), blurRadius: 12)]
+                          : null),
+                  ),
+                ),
+              ),
+            if (_selectedSticker != null)
+              Positioned(
+                top: MediaQuery.sizeOf(context).height * .28,
+                left: 0, right: 0,
+                child: IgnorePointer(
+                  child: Center(child: Text(_selectedSticker!,
+                    style: const TextStyle(fontSize: 76,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 10)]))),
+                ),
+              ),
+
             if (provider.gridEnabled)
               const Positioned.fill(
                 child: IgnorePointer(child: CustomPaint(painter: _CameraGridPainter())),
@@ -196,6 +336,9 @@ class _CameraScreenState extends State<CameraScreen>
                 onCapture: _takePhoto,
                 onToggleCamera: () => provider.toggleCamera(),
                 isRecording: provider.isRecording,
+                onOpenFilters: () => _showToolSheet('filters'),
+                onOpenTemplates: () => _showToolSheet('templates'),
+                onOpenStickers: () => _showToolSheet('stickers'),
               ),
             ),
           ],
