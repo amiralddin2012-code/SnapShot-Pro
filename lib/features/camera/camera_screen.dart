@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:snapshot_pro/core/engines/image_effect_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:snapshot_pro/core/providers/camera_provider.dart';
@@ -24,6 +25,7 @@ class _CameraScreenState extends State<CameraScreen>
   bool _showFocusIndicator = false;
   String? _selectedTemplate;
   String? _selectedSticker;
+  final ImageEffectEngine _imageEffects = const ImageEffectEngine();
 
   @override
   void initState() {
@@ -69,6 +71,51 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
+
+
+  Future<void> _showBeautySheet() async {
+    final provider = context.read<CameraProvider>();
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF202020),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(isArabic ? 'تجميل البشرة' : 'Skin beauty',
+                style: const TextStyle(color: Colors.white, fontSize: 18,
+                  fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Text(isArabic ? 'نعومة البشرة' : 'Skin smoothing',
+                style: const TextStyle(color: Colors.white70)),
+              Slider(
+                value: provider.beautyLevel,
+                min: 0, max: 1,
+                activeColor: const Color(0xFFFFD54F),
+                onChanged: (value) {
+                  provider.setBeautyLevel(value);
+                  setSheetState(() {});
+                },
+              ),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Text(isArabic ? 'إيقاف' : 'Off',
+                  style: const TextStyle(color: Colors.white54)),
+                Text('${(provider.beautyLevel * 100).round()}%',
+                  style: const TextStyle(color: Colors.white)),
+                Text(isArabic ? 'قوي' : 'Strong',
+                  style: const TextStyle(color: Colors.white54)),
+              ]),
+              const SizedBox(height: 8),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _showToolSheet(String tool) async {
     final provider = context.read<CameraProvider>();
@@ -211,7 +258,23 @@ class _CameraScreenState extends State<CameraScreen>
     _flashAnimation.forward(from: 0);
     SoundManager.playShutterSound();
     final XFile? photo = await provider.takePicture();
-    if (photo != null && mounted) _showPreviewScreen(photo.path);
+    if (photo != null && mounted) {
+      try {
+        final processedPath = await _imageEffects.process(
+          inputPath: photo.path,
+          filterId: provider.currentFilter,
+          beauty: provider.beautyLevel,
+        );
+        if (mounted) _showPreviewScreen(processedPath);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('تعذر تطبيق المؤثرات على الصورة: $error')),
+          );
+          _showPreviewScreen(photo.path);
+        }
+      }
+    }
   }
 
   void _showPreviewScreen(String imagePath) {
@@ -336,6 +399,7 @@ class _CameraScreenState extends State<CameraScreen>
                 onCapture: _takePhoto,
                 onToggleCamera: () => provider.toggleCamera(),
                 isRecording: provider.isRecording,
+                onOpenBeauty: _showBeautySheet,
                 onOpenFilters: () => _showToolSheet('filters'),
                 onOpenTemplates: () => _showToolSheet('templates'),
                 onOpenStickers: () => _showToolSheet('stickers'),
