@@ -148,7 +148,7 @@ class _CameraScreenState extends State<CameraScreen>
               animation: _flashAnimation,
               builder: (context, child) {
                 return Opacity(
-                  opacity: 1 - _flashAnimation.value,
+                  opacity: (1 - (_flashAnimation.value * 2 - 1).abs()).clamp(0.0, 1.0),
                   child: Container(color: Colors.white),
                 );
               },
