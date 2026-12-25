@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:snapshot_pro/core/engines/image_effect_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:snapshot_pro/core/providers/camera_provider.dart';
 import 'package:snapshot_pro/core/utils/sound_manager.dart';
@@ -457,19 +459,70 @@ class _CameraStartupError extends StatelessWidget {
   }
 }
 
-class PhotoPreviewScreen extends StatelessWidget {
+class PhotoPreviewScreen extends StatefulWidget {
   final String imagePath;
 
   const PhotoPreviewScreen({super.key, required this.imagePath});
 
   @override
+  State<PhotoPreviewScreen> createState() => _PhotoPreviewScreenState();
+}
+
+class _PhotoPreviewScreenState extends State<PhotoPreviewScreen> {
+  static const MethodChannel _mediaChannel = MethodChannel('snapshot_pro/media');
+  bool _saving = false;
+
+  Future<void> _saveToGallery() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    try {
+      final sdk = await _mediaChannel.invokeMethod<int>('getSdkInt') ?? 0;
+      if (sdk > 0 && sdk < 29) {
+        final permission = await Permission.storage.request();
+        if (!permission.isGranted) {
+          throw PlatformException(
+            code: 'STORAGE_PERMISSION_DENIED',
+            message: isArabic
+                ? 'يجب السماح بالوصول إلى مساحة التخزين لحفظ الصورة.'
+                : 'Storage permission is required to save this photo.',
+          );
+        }
+      }
+      await _mediaChannel.invokeMethod<String>(
+        'saveImage', <String, Object>{'path': widget.imagePath},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(isArabic ? 'تم حفظ الصورة في معرض الصور' : 'Photo saved to Gallery'),
+      ));
+      Navigator.pop(context);
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      final detail = error.message;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text((isArabic ? 'فشل حفظ الصورة' : 'Could not save photo') +
+            (detail == null ? '' : ': $detail')),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text((isArabic ? 'فشل حفظ الصورة: ' : 'Could not save photo: ') + error.toString()),
+      ));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isArabic = l10n.locale.languageCode == 'ar';
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          Center(child: Image.file(File(imagePath), fit: BoxFit.contain)),
+          Center(child: Image.file(File(widget.imagePath), fit: BoxFit.contain)),
           Positioned(
             bottom: 40,
             left: 0,
@@ -480,13 +533,15 @@ class PhotoPreviewScreen extends StatelessWidget {
                 _ActionButton(
                   icon: Icons.close,
                   label: l10n.retake,
-                  onTap: () => Navigator.pop(context),
+                  onTap: _saving ? () {} : () => Navigator.pop(context),
                 ),
                 _ActionButton(
-                  icon: Icons.check,
-                  label: l10n.usePhoto,
+                  icon: _saving ? Icons.hourglass_top : Icons.save_alt,
+                  label: _saving
+                      ? (isArabic ? 'جارٍ الحفظ...' : 'Saving...')
+                      : (isArabic ? 'حفظ في المعرض' : 'Save to Gallery'),
                   color: Colors.green,
-                  onTap: () => Navigator.pop(context),
+                  onTap: _saveToGallery,
                 ),
               ],
             ),
