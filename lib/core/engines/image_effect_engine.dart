@@ -16,10 +16,16 @@ class ImageEffectEngine {
     final sourceBytes = await File(inputPath).readAsBytes();
     final decoded = img.decodeImage(sourceBytes);
     if (decoded == null) throw const FormatException('Unsupported image format');
-    var output = img.copyResize(decoded, width: decoded.width, height: decoded.height);
+    final output = decoded;
     _applyFilter(output, filterId, warmth);
     if (beauty > 0) _applyBeauty(output, beauty.clamp(0.0, 1.0));
-    final outputPath = inputPath.replaceFirst(RegExp(r'\\.(jpg|jpeg|png)$', caseSensitive: false), '_edited.jpg');
+    final separator = inputPath.lastIndexOf(Platform.pathSeparator);
+    final extension = inputPath.lastIndexOf('.');
+    final basePath = extension > separator
+        ? inputPath.substring(0, extension)
+        : inputPath;
+    final outputPath = basePath + '_edited_' +
+        DateTime.now().microsecondsSinceEpoch.toString() + '.jpg';
     await File(outputPath).writeAsBytes(img.encodeJpg(output, quality: 94), flush: true);
     return outputPath;
   }
