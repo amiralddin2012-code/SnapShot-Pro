@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
@@ -22,31 +21,49 @@ class CameraProvider extends ChangeNotifier {
   CameraController? get cameraController => _cameraController;
   
   Future<void> initializeCamera(CameraLensDirection direction) async {
+    _isCameraInitialized = false;
+    notifyListeners();
+
+    final previousController = _cameraController;
+    _cameraController = null;
+    await previousController?.dispose();
+
     try {
       final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        throw CameraException('NoCamera', 'No cameras are available on this device.');
+      }
+
       final camera = cameras.firstWhere(
-        (c) => c.lensDirection == direction,
+        (item) => item.lensDirection == direction,
         orElse: () => cameras.first,
       );
-      
-      _currentDirection = direction;
-      _cameraController = CameraController(
+      _currentDirection = camera.lensDirection;
+
+      final controller = CameraController(
         camera,
         ResolutionPreset.high,
         enableAudio: true,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
-      
-      await _cameraController!.initialize();
-      await _cameraController!.setFocusMode(FocusMode.auto);
-      await _cameraController!.setExposureMode(ExposureMode.auto);
-      
-      _isCameraInitialized = true;
-      notifyListeners();
-    } catch (e) {
+      _cameraController = controller;
+      await controller.initialize();
+
+      // Optional controls vary by device; they must not prevent preview startup.
+      try {
+        await controller.setFocusMode(FocusMode.auto);
+        await controller.setExposureMode(ExposureMode.auto);
+      } on CameraException {
+        // Keep the initialized preview even if a camera control is unsupported.
+      }
+
+      _isCameraInitialized = controller.value.isInitialized;
+    } catch (_) {
+      await _cameraController?.dispose();
+      _cameraController = null;
       _isCameraInitialized = false;
-      notifyListeners();
     }
+    notifyListeners();
   }
   
   Future<XFile?> takePicture() async {
@@ -60,8 +77,6 @@ class CameraProvider extends ChangeNotifier {
     final newDirection = _currentDirection == CameraLensDirection.front
         ? CameraLensDirection.back
         : CameraLensDirection.front;
-    
-    await _cameraController?.dispose();
     await initializeCamera(newDirection);
   }
   
@@ -75,23 +90,21 @@ class CameraProvider extends ChangeNotifier {
     }
   }
   
-  void toggleFlash() {
-    switch (_flashMode) {
-      case FlashMode.off:
-        _flashMode = FlashMode.auto;
-        break;
-      case FlashMode.auto:
-        _flashMode = FlashMode.always;
-        break;
-      case FlashMode.always:
-        _flashMode = FlashMode.torch;
-        break;
-      case FlashMode.torch:
-        _flashMode = FlashMode.off;
-        break;
+  Future<void> toggleFlash() async {
+    final nextMode = switch (_flashMode) {
+      FlashMode.off => FlashMode.auto,
+      FlashMode.auto => FlashMode.always,
+      FlashMode.always => FlashMode.torch,
+      FlashMode.torch => FlashMode.off,
+    };
+
+    try {
+      await _cameraController?.setFlashMode(nextMode);
+      _flashMode = nextMode;
+      notifyListeners();
+    } on CameraException {
+      // Unsupported flash modes are ignored without crashing the camera screen.
     }
-    _cameraController?.setFlashMode(_flashMode);
-    notifyListeners();
   }
   
   void setBeautyLevel(double level) {
@@ -105,9 +118,10 @@ class CameraProvider extends ChangeNotifier {
   }
   
   void disposeCamera() {
-    _cameraController?.dispose();
+    final controller = _cameraController;
     _cameraController = null;
     _isCameraInitialized = false;
+    controller?.dispose();
   }
   
   @override
