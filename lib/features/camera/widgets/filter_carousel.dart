@@ -145,7 +145,7 @@ class _FilterChip extends StatelessWidget {
             Icon(filter.icon, color: Colors.white, size: 22),
             const SizedBox(height: 4),
             Text(
-              filter.name,
+              _localizedFilterName(context, filter),
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 9,
@@ -159,4 +159,23 @@ class _FilterChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String _localizedFilterName(BuildContext context, FilterItem filter) {
+  final l10n = AppLocalizations.of(context);
+  if (l10n.locale.languageCode != 'ar') return filter.name;
+  const arabicNames = <String, String>{
+    'original': 'الأصلي',
+    'natural': 'طبيعي',
+    'vintage': 'كلاسيكي',
+    'bw': 'أبيض وأسود',
+    'warm': 'دافئ',
+    'cool': 'بارد',
+    'vivid': 'حيوي',
+    'soft': 'ناعم',
+    'dramatic': 'درامي',
+    'retro': 'ريترو',
+    'ins_style': 'إنستغرام',
+  };
+  return arabicNames[filter.id] ?? filter.name;
 }
