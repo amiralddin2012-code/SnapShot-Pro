@@ -12,6 +12,8 @@ class ImageEffectEngine {
     required String filterId,
     double beauty = 0,
     double warmth = 0,
+    String? templateId,
+    String? stickerId,
   }) async {
     final sourceBytes = await File(inputPath).readAsBytes();
     final decoded = img.decodeImage(sourceBytes);
@@ -19,6 +21,8 @@ class ImageEffectEngine {
     final output = decoded;
     _applyFilter(output, filterId, warmth);
     if (beauty > 0) _applyBeauty(output, beauty.clamp(0.0, 1.0));
+    if (templateId != null && templateId != 'none') _applyFrame(output, templateId);
+    if (stickerId != null && stickerId != 'none') _applySticker(output, stickerId);
     final separator = inputPath.lastIndexOf(Platform.pathSeparator);
     final extension = inputPath.lastIndexOf('.');
     final basePath = extension > separator
@@ -86,6 +90,61 @@ class ImageEffectEngine {
           _clamp8(g * (1-strength) + blur.g * strength),
           _clamp8(b * (1-strength) + blur.b * strength),
         );
+      }
+    }
+  }
+
+
+  void _applyFrame(img.Image image, String id) {
+    final thickness = math.max(3, (math.min(image.width, image.height) * 0.012).round());
+    final gold = id == 'gold';
+    final film = id == 'film';
+    final r = gold ? 225 : 245;
+    final g = gold ? 184 : 245;
+    final b = gold ? 72 : 245;
+    for (var y = 0; y < image.height; y++) {
+      for (var x = 0; x < image.width; x++) {
+        final edge = x < thickness || y < thickness ||
+            x >= image.width - thickness || y >= image.height - thickness;
+        if (edge) image.setPixelRgb(x, y, r, g, b);
+      }
+    }
+    if (film) {
+      final hole = math.max(2, thickness ~/ 3);
+      final step = thickness * 2;
+      for (var x = thickness; x < image.width - thickness; x += step) {
+        for (var y = 0; y < hole; y++) {
+          image.setPixelRgb(x, y + thickness, 25, 25, 25);
+          image.setPixelRgb(x, image.height - thickness + y, 25, 25, 25);
+        }
+      }
+    }
+  }
+
+  void _applySticker(img.Image image, String id) {
+    final cx = image.width ~/ 2;
+    final cy = image.height ~/ 4;
+    final radius = math.max(10, math.min(image.width, image.height) ~/ 22);
+    final color = switch (id) {
+      '❤️' => [235, 45, 80],
+      '⭐' => [255, 210, 45],
+      '🦋' => [100, 160, 255],
+      '🐱' => [255, 180, 90],
+      '🐶' => [190, 145, 95],
+      '🐰' => [245, 210, 220],
+      '🐼' => [235, 235, 235],
+      _ => [255, 255, 255],
+    };
+    // A compact visible badge; real face-anchored AR tracking is a separate
+    // ML pipeline and is deliberately not simulated by this static overlay.
+    for (var y = -radius; y <= radius; y++) {
+      for (var x = -radius; x <= radius; x++) {
+        if (x * x + y * y <= radius * radius) {
+          final px = cx + x, py = cy + y;
+          if (px >= 0 && py >= 0 && px < image.width && py < image.height) {
+            image.setPixelRgb(px, py, color[0], color[1], color[2]);
+          }
+        }
       }
     }
   }
