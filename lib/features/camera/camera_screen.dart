@@ -27,6 +27,7 @@ class _CameraScreenState extends State<CameraScreen>
   bool _showFocusIndicator = false;
   String? _selectedTemplate;
   String? _selectedSticker;
+  String? _selectedEffect;
   final ImageEffectEngine _imageEffects = const ImageEffectEngine();
 
   @override
@@ -142,6 +143,14 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'film','icon':'▤','ar':'شريط سينمائي','en':'Film frame'},
         {'id':'instant','icon':'▢','ar':'صورة فورية','en':'Instant photo'},
       ],
+      'effects': [
+        {'id':'none','icon':'○','ar':'بدون مؤثر','en':'No effect'},
+        {'id':'vignette','icon':'🌑','ar':'تظليل الأطراف','en':'Vignette'},
+        {'id':'grain','icon':'🎞️','ar':'حبيبات فيلم','en':'Film grain'},
+        {'id':'fade','icon':'🌫️','ar':'باهت','en':'Fade'},
+        {'id':'glow','icon':'✨','ar':'توهج ناعم','en':'Soft glow'},
+        {'id':'matte','icon':'🪶','ar':'مطفي','en':'Matte'},
+      ],
       'stickers': [
         {'id':'none','icon':'○','ar':'بدون ملصق','en':'No sticker'},
         {'id':'🐱','icon':'🐱','ar':'قطة','en':'Cat'},
@@ -157,7 +166,9 @@ class _CameraScreenState extends State<CameraScreen>
         ? (isArabic ? 'الفلاتر' : 'Filters')
         : tool == 'templates'
             ? (isArabic ? 'القوالب' : 'Templates')
-            : (isArabic ? 'الملصقات' : 'Stickers');
+            : tool == 'effects'
+                ? (isArabic ? 'المؤثرات' : 'Effects')
+                : (isArabic ? 'الملصقات' : 'Stickers');
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF202020),
@@ -187,7 +198,9 @@ class _CameraScreenState extends State<CameraScreen>
                     ? provider.currentFilter == item['id']
                     : tool == 'templates'
                         ? (_selectedTemplate ?? 'none') == item['id']
-                        : (_selectedSticker ?? 'none') == item['id'];
+                        : tool == 'effects'
+                            ? (_selectedEffect ?? 'none') == item['id']
+                            : (_selectedSticker ?? 'none') == item['id'];
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
@@ -195,6 +208,9 @@ class _CameraScreenState extends State<CameraScreen>
                       provider.setFilter(item['id']!);
                     } else if (tool == 'templates') {
                       setState(() => _selectedTemplate =
+                          item['id'] == 'none' ? null : item['id']);
+                    } else if (tool == 'effects') {
+                      setState(() => _selectedEffect =
                           item['id'] == 'none' ? null : item['id']);
                     } else {
                       setState(() => _selectedSticker =
@@ -268,6 +284,7 @@ class _CameraScreenState extends State<CameraScreen>
           beauty: provider.beautyLevel,
           templateId: _selectedTemplate,
           stickerId: _selectedSticker,
+          effectId: _selectedEffect,
         );
         if (mounted) _showPreviewScreen(processedPath);
       } catch (error) {
