@@ -122,7 +122,10 @@ class _CameraScreenState extends State<CameraScreen>
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapDown: _onTapToFocus,
-                child: CameraPreview(provider.cameraController!),
+                child: ColorFiltered(
+                  colorFilter: _filterColor(provider.currentFilter),
+                  child: CameraPreview(provider.cameraController!),
+                ),
               )
             else if (provider.cameraError != null)
               _CameraStartupError(
@@ -337,4 +340,58 @@ class _CameraGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CameraGridPainter oldDelegate) => false;
+}
+
+ColorFilter _filterColor(String id) {
+  switch (id) {
+    case 'bw':
+      return const ColorFilter.matrix(<double>[
+        0.213, 0.715, 0.072, 0, 0,
+        0.213, 0.715, 0.072, 0, 0,
+        0.213, 0.715, 0.072, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'warm':
+    case 'vintage':
+    case 'retro':
+      return const ColorFilter.matrix(<double>[
+        1.12, 0.02, 0, 0, 8,
+        0, 1.02, 0, 0, 2,
+        0, 0, 0.82, 0, -4,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'cool':
+      return const ColorFilter.matrix(<double>[
+        0.94, 0, 0, 0, 0,
+        0, 1.02, 0, 0, 0,
+        0, 0, 1.14, 0, 8,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'vivid':
+    case 'ins_style':
+      return const ColorFilter.matrix(<double>[
+        1.22, -0.08, -0.08, 0, 0,
+        -0.08, 1.22, -0.08, 0, 0,
+        -0.08, -0.08, 1.22, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'soft':
+      return const ColorFilter.matrix(<double>[
+        1.06, 0, 0, 0, 8,
+        0, 1.06, 0, 0, 8,
+        0, 0, 1.06, 0, 8,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'dramatic':
+      return const ColorFilter.matrix(<double>[
+        1.28, 0, 0, 0, -18,
+        0, 1.28, 0, 0, -18,
+        0, 0, 1.28, 0, -18,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'natural':
+    case 'original':
+    default:
+      return const ColorFilter.mode(Colors.transparent, BlendMode.dst);
+  }
 }
