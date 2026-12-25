@@ -104,8 +104,6 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CameraProvider>();
-    final l10n = AppLocalizations.of(context);
-
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
