@@ -87,6 +87,14 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _takePhoto() async {
     final provider = context.read<CameraProvider>();
     if (!provider.isCameraInitialized || provider.isRecording) return;
+    if (provider.timerSeconds > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('التقاط الصورة بعد ${provider.timerSeconds} ثوانٍ'),
+        duration: Duration(seconds: provider.timerSeconds),
+      ));
+      await Future.delayed(Duration(seconds: provider.timerSeconds));
+      if (!mounted || !provider.isCameraInitialized) return;
+    }
     _shutterAnimation.forward(from: 0);
     _flashAnimation.forward(from: 0);
     SoundManager.playShutterSound();
@@ -140,6 +148,11 @@ class _CameraScreenState extends State<CameraScreen>
                     ),
                   ),
                 ),
+              ),
+
+            if (provider.gridEnabled)
+              const Positioned.fill(
+                child: IgnorePointer(child: CustomPaint(painter: _CameraGridPainter())),
               ),
 
             // The flash animation must never intercept camera controls.
@@ -303,4 +316,25 @@ class _ActionButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CameraGridPainter extends CustomPainter {
+  const _CameraGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withOpacity(0.55)
+      ..strokeWidth = 0.7
+      ..style = PaintingStyle.stroke;
+    for (var i = 1; i < 3; i++) {
+      final x = size.width * i / 3;
+      final y = size.height * i / 3;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CameraGridPainter oldDelegate) => false;
 }
