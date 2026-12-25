@@ -16,38 +16,38 @@ class CameraScreen extends StatefulWidget {
   State<CameraScreen> createState() => _CameraScreenState();
 }
 
-class _CameraScreenState extends State<CameraScreen> 
+class _CameraScreenState extends State<CameraScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  
   late AnimationController _shutterAnimation;
   late AnimationController _flashAnimation;
   Offset? _focusPoint;
   bool _showFocusIndicator = false;
-  
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    
     _shutterAnimation = AnimationController(
-      vsync: this, 
+      vsync: this,
       duration: const Duration(milliseconds: 300),
     );
     _flashAnimation = AnimationController(
-      vsync: this, 
+      vsync: this,
       duration: const Duration(milliseconds: 150),
     );
-    
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _initializeCamera();
+      if (mounted) _initializeCamera();
     });
   }
-  
-  Future<void> _initializeCamera() async {
-    final provider = context.read<CameraProvider>();
-    await provider.initializeCamera(CameraLensDirection.front);
+
+  Future<void> _initializeCamera({bool force = false}) async {
+    if (!mounted) return;
+    await context.read<CameraProvider>().initializeCamera(
+      CameraLensDirection.front,
+      force: force,
+    );
   }
-  
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -55,122 +55,125 @@ class _CameraScreenState extends State<CameraScreen>
     _flashAnimation.dispose();
     super.dispose();
   }
-  
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
     final provider = context.read<CameraProvider>();
-    if (state == AppLifecycleState.inactive || 
-        state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
       provider.disposeCamera();
     } else if (state == AppLifecycleState.resumed) {
-      _initializeCamera();
+      _initializeCamera(force: true);
     }
   }
-  
+
   void _onTapToFocus(TapDownDetails details) {
+    final size = MediaQuery.sizeOf(context);
     setState(() {
       _focusPoint = details.localPosition;
       _showFocusIndicator = true;
     });
-    
     final provider = context.read<CameraProvider>();
-    provider.focusOnPoint(_focusPoint!);
+    provider.focusOnPoint(Offset(
+      (details.localPosition.dx / size.width).clamp(0.0, 1.0),
+      (details.localPosition.dy / size.height).clamp(0.0, 1.0),
+    ));
     SoundManager.playFocusSound();
-    
     Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() => _showFocusIndicator = false);
-      }
+      if (mounted) setState(() => _showFocusIndicator = false);
     });
   }
-  
+
   Future<void> _takePhoto() async {
+    final provider = context.read<CameraProvider>();
+    if (!provider.isCameraInitialized || provider.isRecording) return;
     _shutterAnimation.forward(from: 0);
     _flashAnimation.forward(from: 0);
     SoundManager.playShutterSound();
-    
-    final provider = context.read<CameraProvider>();
     final XFile? photo = await provider.takePicture();
-    
-    if (photo != null && mounted) {
-      _showPreviewScreen(photo.path);
-    }
+    if (photo != null && mounted) _showPreviewScreen(photo.path);
   }
-  
+
   void _showPreviewScreen(String imagePath) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => PhotoPreviewScreen(imagePath: imagePath),
-      ),
+      MaterialPageRoute(builder: (_) => PhotoPreviewScreen(imagePath: imagePath)),
     );
   }
-  
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CameraProvider>();
     final l10n = AppLocalizations.of(context);
-    
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(
+          fit: StackFit.expand,
           children: [
-            // Camera preview
-            GestureDetector(
-              onTapDown: _onTapToFocus,
-              child: provider.isCameraInitialized && provider.cameraController != null
-                  ? CameraPreview(provider.cameraController!)
-                  : const Center(
-                      child: CircularProgressIndicator(
-                        color: Color(0xFFFFFC00),
-                      ),
-                    ),
-            ),
-            
-            // Focus indicator
+            if (provider.isCameraInitialized && provider.cameraController != null)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: _onTapToFocus,
+                child: CameraPreview(provider.cameraController!),
+              )
+            else if (provider.cameraError != null)
+              _CameraStartupError(
+                message: provider.cameraError!,
+                onRetry: () => _initializeCamera(force: true),
+              )
+            else
+              const Center(
+                child: CircularProgressIndicator(color: Color(0xFFFFFC00)),
+              ),
+
             if (_showFocusIndicator && _focusPoint != null)
               Positioned(
                 left: _focusPoint!.dx - 40,
                 top: _focusPoint!.dy - 40,
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.yellow, width: 2),
-                    borderRadius: BorderRadius.circular(12),
+                child: IgnorePointer(
+                  child: Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.yellow, width: 2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
-            
-            // Flash effect
-            AnimatedBuilder(
-              animation: _flashAnimation,
-              builder: (context, child) {
-                return Opacity(
-                  opacity: (1 - (_flashAnimation.value * 2 - 1).abs()).clamp(0.0, 1.0),
-                  child: Container(color: Colors.white),
-                );
-              },
+
+            // The flash animation must never intercept camera controls.
+            IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _flashAnimation,
+                builder: (context, child) {
+                  final opacity = (1 - (_flashAnimation.value * 2 - 1).abs())
+                      .clamp(0.0, 1.0);
+                  return Opacity(
+                    opacity: opacity,
+                    child: const ColoredBox(color: Colors.white),
+                  );
+                },
+              ),
             ),
-            
-            // Top controls
+
             const Positioned(
               top: 0,
               left: 0,
               right: 0,
               child: TopControlBar(),
             ),
-            
-            // Filter carousel
-            const Positioned(
-              bottom: 140,
-              left: 0,
-              right: 0,
-              child: FilterCarousel(),
-            ),
-            
-            // Bottom controls
+
+            if (provider.isCameraInitialized)
+              const Positioned(
+                bottom: 140,
+                left: 0,
+                right: 0,
+                child: FilterCarousel(),
+              ),
+
             Positioned(
               bottom: 0,
               left: 0,
@@ -181,39 +184,49 @@ class _CameraScreenState extends State<CameraScreen>
                 isRecording: provider.isRecording,
               ),
             ),
-            
-            // No face detected message
-            if (!provider.faceDetected && provider.isCameraInitialized)
-              Positioned(
-                top: 120,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(25),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.face_retouching_natural, 
-                          color: Colors.white, size: 20),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${l10n.noFaceDetected}',
-                          style: const TextStyle(
-                            color: Colors.white, fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CameraStartupError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _CameraStartupError({
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.camera_alt_outlined, color: Colors.white70, size: 56),
+            const SizedBox(height: 18),
+            const Text(
+              'تعذر تشغيل الكاميرا',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, height: 1.5),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('إعادة المحاولة'),
+            ),
           ],
         ),
       ),
@@ -223,20 +236,17 @@ class _CameraScreenState extends State<CameraScreen>
 
 class PhotoPreviewScreen extends StatelessWidget {
   final String imagePath;
-  
+
   const PhotoPreviewScreen({super.key, required this.imagePath});
-  
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          Center(
-            child: Image.file(File(imagePath), fit: BoxFit.contain),
-          ),
+          Center(child: Image.file(File(imagePath), fit: BoxFit.contain)),
           Positioned(
             bottom: 40,
             left: 0,
@@ -269,14 +279,14 @@ class _ActionButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final Color? color;
-  
+
   const _ActionButton({
     required this.icon,
     required this.label,
     required this.onTap,
     this.color,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
