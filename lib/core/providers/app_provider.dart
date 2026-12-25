@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppProvider extends ChangeNotifier {
-  Locale _currentLocale = const Locale('en');
+  Locale _currentLocale = const Locale('ar');
   bool _soundEnabled = true;
   bool _vibrationEnabled = true;
 
@@ -17,10 +17,10 @@ class AppProvider extends ChangeNotifier {
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final languageCode = prefs.getString('language') ?? 'en';
+      final languageCode = prefs.getString('language') ?? 'ar';
       const supportedLanguages = {'ar', 'en', 'fr', 'de', 'es', 'pt'};
       _currentLocale = Locale(
-        supportedLanguages.contains(languageCode) ? languageCode : 'en',
+        supportedLanguages.contains(languageCode) ? languageCode : 'ar',
       );
       _soundEnabled = prefs.getBool('sound_enabled') ?? true;
       _vibrationEnabled = prefs.getBool('vibration_enabled') ?? true;
