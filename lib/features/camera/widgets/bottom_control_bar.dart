@@ -212,7 +212,7 @@ class _CaptureButton extends StatelessWidget {
             duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
               shape: isRecording ? BoxShape.rectangle : BoxShape.circle,
-              borderRadius: BorderRadius.circular(isRecording ? 14 : 0),
+              borderRadius: isRecording ? BorderRadius.circular(14) : null,
               color: isRecording ? Colors.red : Colors.white,
             ),
           ),
