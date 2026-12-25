@@ -4,129 +4,169 @@ import 'package:flutter/material.dart';
 class CameraProvider extends ChangeNotifier {
   CameraController? _cameraController;
   bool _isCameraInitialized = false;
+  bool _isInitializing = false;
   bool _isRecording = false;
   bool _faceDetected = false;
+  String? _cameraError;
   CameraLensDirection _currentDirection = CameraLensDirection.front;
   FlashMode _flashMode = FlashMode.off;
   double _beautyLevel = 0.5;
   String _currentFilter = 'original';
-  
+  bool _disposed = false;
+
   bool get isCameraInitialized => _isCameraInitialized;
+  bool get isInitializing => _isInitializing;
   bool get isRecording => _isRecording;
   bool get faceDetected => _faceDetected;
+  String? get cameraError => _cameraError;
   CameraLensDirection get currentDirection => _currentDirection;
   FlashMode get flashMode => _flashMode;
   double get beautyLevel => _beautyLevel;
   String get currentFilter => _currentFilter;
   CameraController? get cameraController => _cameraController;
-  
-  Future<void> initializeCamera(CameraLensDirection direction) async {
+
+  Future<void> initializeCamera(CameraLensDirection direction, {bool force = false}) async {
+    if (_isInitializing || _disposed) return;
+    if (!force && _isCameraInitialized && _cameraController != null &&
+        _currentDirection == direction && _cameraController!.value.isInitialized) return;
+
+    _isInitializing = true;
     _isCameraInitialized = false;
+    _cameraError = null;
     notifyListeners();
 
     final previousController = _cameraController;
     _cameraController = null;
-    await previousController?.dispose();
+    try {
+      await previousController?.dispose();
+    } catch (_) {}
 
+    CameraController? controller;
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
-        throw CameraException('NoCamera', 'No cameras are available on this device.');
+        throw CameraException('NoCamera', 'لم يتم العثور على كاميرا متاحة على هذا الجهاز.');
       }
-
-      final camera = cameras.firstWhere(
-        (item) => item.lensDirection == direction,
-        orElse: () => cameras.first,
-      );
+      final matching = cameras.where((camera) => camera.lensDirection == direction);
+      final camera = matching.isNotEmpty ? matching.first : cameras.first;
       _currentDirection = camera.lensDirection;
 
-      final controller = CameraController(
-        camera,
-        ResolutionPreset.high,
-        enableAudio: true,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
+      // Photo mode does not need microphone access.
+      controller = CameraController(camera, ResolutionPreset.high, enableAudio: false);
       _cameraController = controller;
       await controller.initialize();
-
-      // Optional controls vary by device; they must not prevent preview startup.
-      try {
-        await controller.setFocusMode(FocusMode.auto);
-        await controller.setExposureMode(ExposureMode.auto);
-      } on CameraException {
-        // Keep the initialized preview even if a camera control is unsupported.
+      if (!controller.value.isInitialized) {
+        throw CameraException('CameraNotInitialized', 'لم تكتمل تهيئة الكاميرا.');
       }
-
-      _isCameraInitialized = controller.value.isInitialized;
-    } catch (_) {
-      await _cameraController?.dispose();
-      _cameraController = null;
+      try { await controller.setFocusMode(FocusMode.auto); } on CameraException {}
+      try { await controller.setExposureMode(ExposureMode.auto); } on CameraException {}
+      _isCameraInitialized = true;
+      _flashMode = FlashMode.off;
+    } catch (error) {
+      if (identical(_cameraController, controller)) _cameraController = null;
+      try { await controller?.dispose(); } catch (_) {}
       _isCameraInitialized = false;
+      _cameraError = _friendlyCameraError(error);
+    } finally {
+      _isInitializing = false;
+      if (!_disposed) notifyListeners();
     }
-    notifyListeners();
   }
-  
+
+  String _friendlyCameraError(Object error) {
+    if (error is CameraException) {
+      switch (error.code) {
+        case 'CameraAccessDenied':
+        case 'CameraAccessDeniedWithoutPrompt':
+          return 'تم رفض إذن الكاميرا. اسمح للتطبيق باستخدام الكاميرا من إعدادات الهاتف.';
+        case 'CameraAccessDeniedPermanently':
+          return 'إذن الكاميرا مرفوض نهائياً. افتح إعدادات التطبيق وفعّل إذن الكاميرا.';
+        case 'NoCamera':
+          return error.description ?? 'لا توجد كاميرا متاحة.';
+        default:
+          return error.description?.isNotEmpty == true
+              ? error.description!
+              : 'تعذر تشغيل الكاميرا (' + error.code + ').';
+      }
+    }
+    return 'تعذر تشغيل الكاميرا: ' + error.toString();
+  }
+
   Future<XFile?> takePicture() async {
-    if (_cameraController == null || !_cameraController!.value.isInitialized) {
+    final controller = _cameraController;
+    if (!_isCameraInitialized || controller == null ||
+        !controller.value.isInitialized || controller.value.isTakingPicture) return null;
+    try {
+      return await controller.takePicture();
+    } on CameraException catch (error) {
+      _cameraError = _friendlyCameraError(error);
+      notifyListeners();
       return null;
     }
-    return await _cameraController!.takePicture();
   }
-  
+
   Future<void> toggleCamera() async {
-    final newDirection = _currentDirection == CameraLensDirection.front
-        ? CameraLensDirection.back
-        : CameraLensDirection.front;
-    await initializeCamera(newDirection);
+    if (_isInitializing) return;
+    final next = _currentDirection == CameraLensDirection.front
+        ? CameraLensDirection.back : CameraLensDirection.front;
+    await initializeCamera(next, force: true);
   }
-  
-  Future<void> focusOnPoint(Offset point) async {
-    if (_cameraController == null) return;
+
+  Future<void> focusOnPoint(Offset normalizedPoint) async {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    final point = Offset(normalizedPoint.dx.clamp(0.0, 1.0), normalizedPoint.dy.clamp(0.0, 1.0));
     try {
-      await _cameraController!.setFocusPoint(point);
-      await _cameraController!.setFocusMode(FocusMode.auto);
-    } catch (e) {
-      // Ignore focus errors
-    }
+      await controller.setFocusPoint(point);
+      await controller.setFocusMode(FocusMode.auto);
+    } on CameraException {}
   }
-  
+
   Future<void> toggleFlash() async {
-    final nextMode = switch (_flashMode) {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+    final next = switch (_flashMode) {
       FlashMode.off => FlashMode.auto,
       FlashMode.auto => FlashMode.always,
       FlashMode.always => FlashMode.torch,
       FlashMode.torch => FlashMode.off,
     };
-
     try {
-      await _cameraController?.setFlashMode(nextMode);
-      _flashMode = nextMode;
+      await controller.setFlashMode(next);
+      _flashMode = next;
       notifyListeners();
-    } on CameraException {
-      // Unsupported flash modes are ignored without crashing the camera screen.
+    } on CameraException catch (error) {
+      _cameraError = _friendlyCameraError(error);
+      notifyListeners();
     }
   }
-  
+
   void setBeautyLevel(double level) {
-    _beautyLevel = level;
+    _beautyLevel = level.clamp(0.0, 1.0);
     notifyListeners();
   }
-  
+
   void setFilter(String filter) {
     _currentFilter = filter;
     notifyListeners();
   }
-  
-  void disposeCamera() {
+
+  Future<void> disposeCamera() async {
+    final controller = _cameraController;
+    _cameraController = null;
+    _isCameraInitialized = false;
+    _isRecording = false;
+    if (!_disposed) notifyListeners();
+    try { await controller?.dispose(); } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
     final controller = _cameraController;
     _cameraController = null;
     _isCameraInitialized = false;
     controller?.dispose();
-  }
-  
-  @override
-  void dispose() {
-    disposeCamera();
     super.dispose();
   }
 }
