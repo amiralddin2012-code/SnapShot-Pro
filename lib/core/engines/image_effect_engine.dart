@@ -192,8 +192,8 @@ class ImageEffectEngine {
       }
     }
     if (film) {
-      final holeHeight = math.max(2, thickness ~/ 2);
-      final holeWidth = math.max(4, thickness);
+      final holeHeight = math.max(2, thickness ~/ 2).toInt();
+      final holeWidth = math.max(4, thickness).toInt();
       final step = thickness * 3;
       for (var x = thickness * 2; x < image.width - thickness * 2; x += step) {
         for (var yy = 0; yy < holeHeight; yy++) {
@@ -206,7 +206,7 @@ class ImageEffectEngine {
     }
     if (instant) {
       // A subtle inner keyline makes the Polaroid-style frame read clearly.
-      final inner = thickness + math.max(2, thickness ~/ 3);
+      final inner = thickness + math.max(2, thickness ~/ 3).toInt();
       for (var x = inner; x < image.width - inner; x++) {
         image.setPixelRgb(x, inner, 215, 215, 215);
       }
