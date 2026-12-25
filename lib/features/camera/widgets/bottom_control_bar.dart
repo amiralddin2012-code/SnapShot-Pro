@@ -9,6 +9,7 @@ class BottomControlBar extends StatelessWidget {
   final VoidCallback? onOpenFilters;
   final VoidCallback? onOpenBeauty;
   final VoidCallback? onOpenStickers;
+  final VoidCallback? onOpenTemplates;
   final bool isRecording;
 
   const BottomControlBar({
@@ -19,6 +20,7 @@ class BottomControlBar extends StatelessWidget {
     this.onOpenFilters,
     this.onOpenBeauty,
     this.onOpenStickers,
+    this.onOpenTemplates,
     this.isRecording = false,
   });
 
@@ -65,10 +67,11 @@ class BottomControlBar extends StatelessWidget {
                 const SizedBox(width: 70),
                 _ToolButton(
                   icon: Icons.auto_awesome,
-                  label: l10n.makeup,
+                  label: AppLocalizations.of(context).locale.languageCode == 'ar'
+                      ? 'القوالب' : 'Templates',
                   onTap: () {
                     SoundManager.playClickSound();
-                    onOpenBeauty?.call();
+                    onOpenTemplates?.call();
                   },
                 ),
                 _ToolButton(
