@@ -121,16 +121,18 @@ class BottomControlBar extends StatelessWidget {
                 selected: videoMode,
                 onTap: isRecording ? null : () => onVideoModeChanged?.call(true),
               ),
-              const SizedBox(width: 18),
-              _CircleIconButton(
-                icon: audioEnabled ? Icons.mic : Icons.mic_off,
-                tooltip: audioEnabled
-                    ? (AppLocalizations.of(context).locale.languageCode == 'ar'
-                        ? 'الصوت مفعّل' : 'Audio on')
-                    : (AppLocalizations.of(context).locale.languageCode == 'ar'
-                        ? 'التسجيل بلا صوت' : 'Record silently'),
-                onTap: isRecording ? () {} : () => onToggleAudio?.call(),
-              ),
+              if (videoMode) ...[
+                const SizedBox(width: 18),
+                _CircleIconButton(
+                  icon: audioEnabled ? Icons.mic : Icons.mic_off,
+                  tooltip: audioEnabled
+                      ? (AppLocalizations.of(context).locale.languageCode == 'ar'
+                          ? 'الصوت مفعّل' : 'Audio on')
+                      : (AppLocalizations.of(context).locale.languageCode == 'ar'
+                          ? 'التسجيل بلا صوت' : 'Record silently'),
+                  onTap: isRecording ? () {} : () => onToggleAudio?.call(),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
