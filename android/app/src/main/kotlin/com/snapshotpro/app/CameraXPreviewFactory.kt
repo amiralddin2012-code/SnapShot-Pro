@@ -27,6 +27,7 @@ import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.File
 import java.util.concurrent.Executor
 
+@OptIn(UnstableApi::class)
 class CameraXPreviewFactory(
     private val activity: Activity,
     private val messenger: BinaryMessenger
@@ -36,6 +37,7 @@ class CameraXPreviewFactory(
     }
 }
 
+@OptIn(UnstableApi::class)
 private class CameraXPreviewPlatformView(
     activity: Activity,
     context: Context,
