@@ -929,6 +929,14 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
+  Future<void> _toggleVideoFromQuickAction(CameraProvider provider) async {
+    if (provider.isRecording) {
+      await _stopVideoRecordingAndSave();
+    } else {
+      await _startVideoRecording();
+    }
+  }
+
   Widget _buildQuickMenu(CameraProvider provider) {
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
     final flashIcon = provider.flashMode == FlashMode.off ? Icons.flash_off
@@ -943,6 +951,17 @@ class _CameraScreenState extends State<CameraScreen>
         children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
             _smallTopAction(Icons.share_outlined, isArabic ? 'مشاركة' : 'Share', _openShare),
+            const SizedBox(width: 6),
+            _smallTopAction(Icons.language, isArabic ? 'اللغة' : 'Language', _showQuickLanguagePicker),
+            const SizedBox(width: 6),
+            _smallTopAction(Icons.timer_outlined, isArabic ? 'المؤقت' : 'Timer',
+              () => _showQuickTimerPicker(provider)),
+            const SizedBox(width: 6),
+            _smallTopAction(provider.isRecording ? Icons.stop_circle : Icons.videocam,
+              provider.isRecording
+                ? (isArabic ? 'إيقاف الفيديو' : 'Stop video')
+                : (isArabic ? 'بدء الفيديو' : 'Start video'),
+              () => _toggleVideoFromQuickAction(provider)),
           ]),
           const SizedBox(height: 5),
           Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
