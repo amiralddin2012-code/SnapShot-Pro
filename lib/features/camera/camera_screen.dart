@@ -37,7 +37,10 @@ class _CameraScreenState extends State<CameraScreen>
   late AnimationController _flashAnimation;
   Offset? _focusPoint;
   bool _showFocusIndicator = false;
-  bool _videoMode = false;
+  Timer? _captureHoldTimer;
+  bool _captureHoldTriggered = false;
+  bool _capturePressWasRecording = false;
+  final Stopwatch _recordingStopwatch = Stopwatch();
   bool _quickMenuOpen = false;
   int? _countdownValue;
   bool _captureInProgress = false;
@@ -132,6 +135,8 @@ class _CameraScreenState extends State<CameraScreen>
     _flashAnimation.dispose();
     _menuAutoCloseTimer?.cancel();
     _recordingTimer?.cancel();
+    _captureHoldTimer?.cancel();
+    _recordingStopwatch.stop();
     _faceSubscription?.cancel();
     super.dispose();
   }
@@ -359,11 +364,6 @@ class _CameraScreenState extends State<CameraScreen>
     });
   }
 
-  void _setVideoMode(bool enabled) {
-    if (context.read<CameraProvider>().isRecording) return;
-    setState(() => _videoMode = enabled);
-  }
-
   Future<void> _toggleRecordingAudio() async {
     final provider = context.read<CameraProvider>();
     final enabled = await provider.setAudioEnabled(!provider.audioEnabled);
@@ -378,41 +378,90 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Future<void> _capture() async {
-    if (!_videoMode) {
-      await _takePhoto();
+  // A short press takes a photo. Holding the shutter for five seconds
+  // starts video; recording then continues until the next shutter tap.
+  void _onCapturePressDown() {
+    final provider = context.read<CameraProvider>();
+    if (!provider.isCameraInitialized || _captureInProgress || _processingPhoto) return;
+    _capturePressWasRecording = provider.isRecording;
+    _captureHoldTriggered = false;
+    _captureHoldTimer?.cancel();
+    if (_capturePressWasRecording) return;
+    _captureHoldTimer = Timer(const Duration(seconds: 5), () {
+      if (!mounted || _capturePressWasRecording) return;
+      _captureHoldTriggered = true;
+      _startVideoRecording();
+    });
+  }
+
+  Future<void> _onCapturePressUp() async {
+    _captureHoldTimer?.cancel();
+    if (_capturePressWasRecording) {
+      _capturePressWasRecording = false;
+      await _stopVideoRecordingAndSave();
       return;
     }
+    if (_captureHoldTriggered) return;
+    await _takePhoto();
+  }
+
+  void _onCapturePressCancel() {
+    _captureHoldTimer?.cancel();
+    _capturePressWasRecording = false;
+    // A canceled pointer gesture must not unexpectedly take a photo.
+  }
+
+  Future<void> _startVideoRecording() async {
     final provider = context.read<CameraProvider>();
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
-    if (!provider.isRecording) {
-      final started = await provider.startVideoRecording();
-      if (!mounted) return;
-      if (started) {
-        _recordingTimer?.cancel();
-        setState(() { _recordingSeconds = 0; _recordingBlinkVisible = true; });
-        _recordingTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
-          if (!mounted) { timer.cancel(); return; }
-          setState(() {
-            _recordingBlinkVisible = !_recordingBlinkVisible;
-            if (timer.tick.isEven) _recordingSeconds++;
-          });
-        });
-      }
-      if (!started) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(provider.cameraError ??
-              (isArabic ? 'تعذر بدء تسجيل الفيديو' : 'Could not start video recording')),
-        ));
-      }
+    final started = await provider.startVideoRecording();
+    if (!mounted) return;
+    if (!started) {
+      _recordingStopwatch
+        ..stop()
+        ..reset();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(provider.cameraError ??
+            (isArabic ? 'تعذر بدء تسجيل الفيديو' : 'Could not start video recording')),
+      ));
       return;
     }
+    _recordingStopwatch
+      ..reset()
+      ..start();
     _recordingTimer?.cancel();
+    setState(() {
+      _recordingSeconds = 0;
+      _recordingBlinkVisible = true;
+    });
+    _recordingTimer = Timer.periodic(const Duration(milliseconds: 250), (timer) {
+      if (!mounted || !provider.isRecording) {
+        timer.cancel();
+        return;
+      }
+      final elapsed = _recordingStopwatch.elapsed.inSeconds;
+      setState(() {
+        _recordingSeconds = elapsed;
+        _recordingBlinkVisible = (DateTime.now().millisecondsSinceEpoch ~/ 500).isEven;
+      });
+    });
+  }
+
+  Future<void> _stopVideoRecordingAndSave() async {
+    final provider = context.read<CameraProvider>();
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    _recordingTimer?.cancel();
+    _recordingStopwatch.stop();
     final video = await provider.stopVideoRecording();
     if (!mounted) return;
+    setState(() {
+      _recordingSeconds = 0;
+      _recordingBlinkVisible = true;
+    });
     if (video == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(isArabic ? 'فشل حفظ تسجيل الفيديو' : 'Video recording failed'),
+        content: Text(provider.cameraError ??
+            (isArabic ? 'فشل حفظ تسجيل الفيديو' : 'Video recording failed')),
       ));
       return;
     }
