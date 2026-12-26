@@ -234,27 +234,47 @@ class _CaptureButton extends StatelessWidget {
     return GestureDetector(
       onTap: onCapture,
       child: Container(
-        width: 78,
-        height: 78,
-        decoration: const BoxDecoration(shape: BoxShape.circle),
+        width: 86,
+        height: 86,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFD900),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 3),
+          boxShadow: const [
+            BoxShadow(color: Colors.black45, blurRadius: 10, offset: Offset(0, 3)),
+          ],
+        ),
         child: ClipOval(
-          child: Stack(fit: StackFit.expand, children: [
-            Image.asset(
-              'assets/images/shutter_cat.webp',
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFFFD54F)),
-            ),
-            if (isRecording)
-              Align(
-                alignment: Alignment.bottomRight,
-                child: Container(
-                  margin: const EdgeInsets.all(7),
-                  width: 13,
-                  height: 13,
-                  decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: Color(0xFFFFD900)),
+              Image.asset(
+                'assets/images/shutter_cat.webp',
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.camera_alt,
+                  color: Colors.white,
+                  size: 38,
                 ),
               ),
-          ]),
+              if (isRecording)
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: Container(
+                    margin: const EdgeInsets.all(6),
+                    width: 13,
+                    height: 13,
+                    decoration: const BoxDecoration(
+                      color: Colors.red,
+                      shape: BoxShape.circle,
+                      border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 1)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
