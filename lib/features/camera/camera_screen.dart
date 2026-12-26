@@ -629,6 +629,7 @@ class _CameraScreenState extends State<CameraScreen>
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
     const qualities = ['SD', 'HD', 'FHD'];
     const labels = ['480p', '720p', '1080p'];
+    final selectedQuality = context.read<CameraProvider>().videoQuality;
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF202020),
@@ -642,11 +643,11 @@ class _CameraScreenState extends State<CameraScreen>
           for (var i = 0; i < qualities.length; i++)
             ListTile(
               title: Text(labels[i], style: const TextStyle(color: Colors.white)),
-              trailing: providerQualityLabel(context) == qualities[i]
+              trailing: selectedQuality == qualities[i]
                 ? const Icon(Icons.check, color: Color(0xFFFFFC00)) : null,
-              onTap: () {
-                context.read<CameraProvider>().setVideoQuality(qualities[i]);
-                Navigator.pop(sheetContext);
+              onTap: () async {
+                await context.read<CameraProvider>().setVideoQuality(qualities[i]);
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
               },
             ),
         ]),
@@ -730,6 +731,7 @@ class _CameraScreenState extends State<CameraScreen>
                   offset: _quickMenuOpen ? Offset.zero : const Offset(0, -0.12),
                   child: SizedBox(
                     width: _quickMenuOpen ? 226 : 0,
+                    height: _quickMenuOpen ? 430 : 0,
                     child: _quickMenuOpen
                       ? SingleChildScrollView(
                           child: Column(
@@ -782,9 +784,6 @@ class _CameraScreenState extends State<CameraScreen>
       ),
     );
   }
-
-  String providerQualityLabel(BuildContext context) =>
-      context.watch<CameraProvider>().videoQuality;
 
   @override
   Widget build(BuildContext context) {
