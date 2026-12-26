@@ -301,8 +301,11 @@ internal object NativeCameraXBridge {
         currentCreativeEffect = call.argument<String>("effectId")?.takeIf { it != "none" }
         faceStickerOverlay.setSticker(currentSticker)
         try {
+            // The overlay object is already installed in the Media3 graph.
+            // Updating its backing bitmap/sticker is sufficient; calling setEffects()
+            // here rebuilds the camera GL graph during a live session and can freeze
+            // or crash devices with limited GPU/driver resources.
             rebuildOverlay()
-            applyFilter(currentFilter)
             result.success(true)
         } catch (error: Exception) {
             Log.e(TAG, "Could not update realtime overlay", error)
