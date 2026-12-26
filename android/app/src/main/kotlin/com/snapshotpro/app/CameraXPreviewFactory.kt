@@ -92,8 +92,7 @@ private class FaceStickerOverlay : CanvasOverlay(true) {
     @Volatile private var trackedFace: TrackedFace? = null
     @Volatile private var sticker: String? = null
     @Volatile private var filterId: String = "original"
-    private val overlayLock = Any()
-    private var staticOverlayBitmap: Bitmap? = null
+    @Volatile private var staticOverlayBitmap: Bitmap? = null
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -114,22 +113,16 @@ private class FaceStickerOverlay : CanvasOverlay(true) {
     }
 
     fun updateStaticOverlay(draw: (Canvas) -> Unit) {
-        synchronized(overlayLock) {
-            val bitmap = staticOverlayBitmap
-                ?: Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888).also {
-                    staticOverlayBitmap = it
-                }
-            val bitmapCanvas = Canvas(bitmap)
-            bitmapCanvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
-            draw(bitmapCanvas)
-        }
+        // Build a fresh immutable bitmap off the render path, then publish it in
+        // one volatile write. The GL thread never waits for UI-thread drawing.
+        val bitmap = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
+        draw(Canvas(bitmap))
+        staticOverlayBitmap = bitmap
     }
 
     fun clearStaticOverlay() {
-        synchronized(overlayLock) {
-            staticOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
-            staticOverlayBitmap = null
-        }
+        // Do not recycle here: an in-flight GL frame may still hold the old bitmap.
+        staticOverlayBitmap = null
     }
 
     override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
@@ -145,17 +138,16 @@ private class FaceStickerOverlay : CanvasOverlay(true) {
             else -> Color.TRANSPARENT
         }
         if (tint != Color.TRANSPARENT) {
-            canvas.drawColor(tint, android.graphics.PorterDuff.Mode.SRC_ATOP)
+            canvas.drawColor(tint, android.graphics.PorterDuff.Mode.SRC_OVER)
         }
-        synchronized(overlayLock) {
-            staticOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
-                canvas.drawBitmap(
-                    bitmap,
-                    null,
-                    RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()),
-                    bitmapPaint
-                )
-            }
+        val overlayBitmap = staticOverlayBitmap
+        if (overlayBitmap != null && !overlayBitmap.isRecycled) {
+            canvas.drawBitmap(
+                overlayBitmap,
+                null,
+                RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()),
+                bitmapPaint
+            )
         }
         val face = trackedFace ?: return
         val emoji = sticker ?: return
