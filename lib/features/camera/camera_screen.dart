@@ -42,9 +42,17 @@ class _CameraScreenState extends State<CameraScreen>
       vsync: this,
       duration: const Duration(milliseconds: 150),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _initializeCamera();
-    });
+    if (!Platform.isAndroid) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _initializeCamera();
+      });
+    }
+  }
+
+  void _onNativeCameraViewCreated(int viewId) {
+    if (!mounted || !Platform.isAndroid) return;
+    final provider = context.read<CameraProvider>();
+    provider.initializeCamera(provider.currentDirection, force: true);
   }
 
   Future<void> _initializeCamera({bool force = false}) async {
@@ -314,7 +322,17 @@ class _CameraScreenState extends State<CameraScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (provider.isCameraInitialized && provider.cameraController != null)
+            if (Platform.isAndroid)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: _onTapToFocus,
+                child: AndroidView(
+                  viewType: 'snapshot_pro/camera_preview',
+                  onPlatformViewCreated: _onNativeCameraViewCreated,
+                  creationParamsCodec: const StandardMessageCodec(),
+                ),
+              )
+            else if (provider.isCameraInitialized && provider.cameraController != null)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapDown: _onTapToFocus,
@@ -334,6 +352,14 @@ class _CameraScreenState extends State<CameraScreen>
             else
               const Center(
                 child: CircularProgressIndicator(color: Color(0xFFFFFC00)),
+              ),
+
+            if (Platform.isAndroid && provider.cameraError != null)
+              Positioned.fill(
+                child: _CameraStartupError(
+                  message: provider.cameraError!,
+                  onRetry: () => _initializeCamera(force: true),
+                ),
               ),
 
             if (_selectedEffect == 'vignette')
