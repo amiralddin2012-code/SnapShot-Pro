@@ -1347,8 +1347,8 @@ class _SelfieEdgeFlashPainter extends CustomPainter {
     // A screen flash should illuminate the live selfie preview, not draw a
     // decorative outline. Build wide, feathered light fields from all edges.
     final band = (size.shortestSide * (style == 'circular' ? .24 : .18))
-        .clamp(72.0, 190.0);
-    final peak = (.22 + strength * .105).clamp(.0, .68);
+        .clamp(72.0, 190.0).toDouble();
+    final peak = (.22 + strength * .105).clamp(.0, .68).toDouble();
     final rect = Offset.zero & size;
 
     void edge(Rect area, Alignment begin, Alignment end, List<double> stops) {
