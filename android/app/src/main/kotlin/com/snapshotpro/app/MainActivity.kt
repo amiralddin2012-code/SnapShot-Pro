@@ -29,11 +29,14 @@ class MainActivity: FlutterActivity() {
                 }
                 if (call.method == "openGallery") {
                     try {
-                        val intent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        // ACTION_VIEW on the collection URI is not a valid gallery
+                        // launch target on many Android 10-15 devices. ACTION_PICK
+                        // asks the installed media/gallery app to open its image picker.
+                        val intent = Intent(Intent.ACTION_PICK).apply {
+                            type = "image/*"
+                            data = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                         }
-                        startActivity(Intent.createChooser(intent, "Open gallery"))
+                        startActivity(Intent.createChooser(intent, "Choose a photo"))
                         result.success(true)
                     } catch (error: Exception) {
                         result.error("GALLERY_UNAVAILABLE", error.message ?: "No gallery app is available", null)
