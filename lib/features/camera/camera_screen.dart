@@ -6,9 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:snapshot_pro/core/providers/camera_provider.dart';
+import 'package:snapshot_pro/core/providers/app_provider.dart';
 import 'package:snapshot_pro/core/utils/sound_manager.dart';
 import 'package:snapshot_pro/features/camera/widgets/bottom_control_bar.dart';
-import 'package:snapshot_pro/features/camera/widgets/top_control_bar.dart';
 import 'package:snapshot_pro/features/camera/widgets/filter_carousel.dart';
 import 'package:snapshot_pro/l10n/app_localizations.dart';
 
@@ -26,6 +26,7 @@ class _CameraScreenState extends State<CameraScreen>
   Offset? _focusPoint;
   bool _showFocusIndicator = false;
   bool _videoMode = false;
+  bool _quickMenuOpen = false;
   final GlobalKey _cameraPreviewKey = GlobalKey();
   String? _selectedTemplate;
   String? _selectedSticker;
@@ -433,6 +434,164 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
+
+  Future<void> _showQuickLanguagePicker() async {
+    final app = context.read<AppProvider>();
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    const languages = [
+      ('ar', 'العربية'), ('en', 'English'), ('fr', 'Français'),
+      ('de', 'Deutsch'), ('es', 'Español'), ('pt', 'Português'),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF202020),
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(isArabic ? 'لغة التطبيق' : 'App language',
+              style: const TextStyle(color: Colors.white, fontSize: 18)),
+          ),
+          for (final language in languages)
+            ListTile(
+              title: Text(language.$2, style: const TextStyle(color: Colors.white)),
+              trailing: app.currentLocale.languageCode == language.$1
+                  ? const Icon(Icons.check, color: Color(0xFFFFD54F)) : null,
+              onTap: () {
+                app.setLanguage(language.$1);
+                Navigator.pop(sheetContext);
+              },
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _showQuickTimerPicker(CameraProvider provider) async {
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF202020),
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(isArabic ? 'مؤقت التصوير' : 'Photo timer',
+              style: const TextStyle(color: Colors.white, fontSize: 18)),
+          ),
+          for (final seconds in [0, 3, 5, 10])
+            ListTile(
+              title: Text(isArabic
+                  ? (seconds == 0 ? 'إيقاف' : '$seconds ثوانٍ')
+                  : (seconds == 0 ? 'Off' : '$seconds seconds'),
+                style: const TextStyle(color: Colors.white)),
+              trailing: provider.timerSeconds == seconds
+                  ? const Icon(Icons.check, color: Color(0xFFFFD54F)) : null,
+              onTap: () {
+                provider.setTimerSeconds(seconds);
+                Navigator.pop(sheetContext);
+              },
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _quickMenuItem({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: () {
+        setState(() => _quickMenuOpen = false);
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: const Color(0xFFFFD54F), size: 21),
+          const SizedBox(width: 12),
+          Text(label, style: const TextStyle(
+            color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _buildQuickMenu(CameraProvider provider) {
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    return PositionedDirectional(
+      start: 12,
+      top: 8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Material(
+            color: Colors.black.withOpacity(.48),
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: provider.toggleFlash,
+              child: SizedBox(width: 46, height: 46,
+                child: Icon(
+                  provider.flashMode == FlashMode.off ? Icons.flash_off
+                    : provider.flashMode == FlashMode.auto ? Icons.flash_auto
+                    : provider.flashMode == FlashMode.always ? Icons.flash_on
+                    : Icons.flashlight_on,
+                  color: Colors.white, size: 23)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: const Color(0xFFFFD54F),
+            shape: const CircleBorder(),
+            elevation: 5,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => setState(() => _quickMenuOpen = !_quickMenuOpen),
+              child: const SizedBox(width: 54, height: 54,
+                child: Center(child: Text('🐱⚙️', style: TextStyle(fontSize: 25)))),
+            ),
+          ),
+          ClipRect(
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _quickMenuOpen
+                ? Container(
+                    margin: const EdgeInsets.only(top: 10),
+                    constraints: const BoxConstraints(maxWidth: 218, maxHeight: 420),
+                    decoration: BoxDecoration(
+                      color: const Color(0xE91A1A1A),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white24),
+                      boxShadow: const [BoxShadow(
+                        color: Colors.black54, blurRadius: 18, offset: Offset(0, 8))],
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        _quickMenuItem(icon: Icons.tune, label: isArabic ? 'الفلاتر' : 'Filters', onTap: () => _showToolSheet('filters')),
+                        _quickMenuItem(icon: Icons.auto_awesome, label: isArabic ? 'المؤثرات' : 'Effects', onTap: () => _showToolSheet('effects')),
+                        _quickMenuItem(icon: Icons.crop_original, label: isArabic ? 'القوالب الجاهزة' : 'Templates', onTap: () => _showToolSheet('templates')),
+                        _quickMenuItem(icon: Icons.emoji_emotions_outlined, label: isArabic ? 'الملصقات' : 'Stickers', onTap: () => _showToolSheet('stickers')),
+                        _quickMenuItem(icon: Icons.face_retouching_natural, label: isArabic ? 'تجميل الوجه' : 'Face beauty', onTap: _showBeautySheet),
+                        _quickMenuItem(icon: provider.gridEnabled ? Icons.grid_on : Icons.grid_off, label: isArabic ? 'الشبكة' : 'Grid', onTap: provider.toggleGrid),
+                        _quickMenuItem(icon: Icons.timer_outlined, label: isArabic ? 'المؤقت' : 'Timer', onTap: () => _showQuickTimerPicker(provider)),
+                        _quickMenuItem(icon: Icons.language, label: isArabic ? 'اللغات' : 'Languages', onTap: _showQuickLanguagePicker),
+                      ]),
+                    ),
+                  )
+                : const SizedBox(width: 1, height: 0),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CameraProvider>();
@@ -582,12 +741,7 @@ class _CameraScreenState extends State<CameraScreen>
               ),
             ),
 
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: TopControlBar(),
-            ),
+            _buildQuickMenu(provider),
 
             if (provider.isCameraInitialized)
               const Positioned(
