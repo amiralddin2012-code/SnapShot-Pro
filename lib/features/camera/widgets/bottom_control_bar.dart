@@ -243,16 +243,24 @@ class _CaptureButton extends StatelessWidget {
             width: 4,
           ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(5),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            decoration: BoxDecoration(
-              shape: isRecording ? BoxShape.rectangle : BoxShape.circle,
-              borderRadius: isRecording ? BorderRadius.circular(14) : null,
-              color: isRecording ? Colors.red : Colors.white,
+        child: ClipOval(
+          child: Stack(fit: StackFit.expand, children: [
+            Image.asset(
+              'assets/images/shutter_cat.webp',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFFFD54F)),
             ),
-          ),
+            if (isRecording)
+              Align(
+                alignment: Alignment.bottomRight,
+                child: Container(
+                  margin: const EdgeInsets.all(7),
+                  width: 13,
+                  height: 13,
+                  decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                ),
+              ),
+          ]),
         ),
       ),
     );
