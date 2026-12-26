@@ -1,6 +1,7 @@
 package com.snapshotpro.app
 
 import android.content.ContentValues
+import android.content.Intent
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -24,6 +25,19 @@ class MainActivity: FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "getSdkInt") {
                     result.success(Build.VERSION.SDK_INT)
+                    return@setMethodCallHandler
+                }
+                if (call.method == "openGallery") {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(Intent.createChooser(intent, "Open gallery"))
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error("GALLERY_UNAVAILABLE", error.message ?: "No gallery app is available", null)
+                    }
                     return@setMethodCallHandler
                 }
                 if (call.method != "saveImage" && call.method != "saveVideo") {
