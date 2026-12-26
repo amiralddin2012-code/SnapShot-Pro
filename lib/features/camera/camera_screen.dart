@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
 import 'package:snapshot_pro/core/engines/image_effect_engine.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,17 @@ import 'package:snapshot_pro/core/utils/sound_manager.dart';
 import 'package:snapshot_pro/features/camera/widgets/bottom_control_bar.dart';
 import 'package:snapshot_pro/features/camera/widgets/filter_carousel.dart';
 import 'package:snapshot_pro/l10n/app_localizations.dart';
+
+Future<String> _processPhotoInBackground(Map<String, Object?> args) {
+  return const ImageEffectEngine().process(
+    inputPath: args['inputPath']! as String,
+    filterId: args['filterId']! as String,
+    beauty: args['beauty']! as double,
+    templateId: args['templateId'] as String?,
+    stickerId: args['stickerId'] as String?,
+    effectId: args['effectId'] as String?,
+  );
+}
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({super.key});
@@ -27,6 +39,8 @@ class _CameraScreenState extends State<CameraScreen>
   bool _showFocusIndicator = false;
   bool _videoMode = false;
   bool _quickMenuOpen = false;
+  int? _countdownValue;
+  bool _captureInProgress = false;
   final GlobalKey _cameraPreviewKey = GlobalKey();
   String? _selectedTemplate;
   String? _selectedSticker;
@@ -84,6 +98,18 @@ class _CameraScreenState extends State<CameraScreen>
 
 
 
+  Future<void> _openGallery() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await const MethodChannel('snapshot_pro/media').invokeMethod<bool>('openGallery');
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر فتح المعرض: ${error.message ?? 'خطأ غير معروف'}')),
+      );
+    }
+  }
+
   Future<void> _showBeautySheet() async {
     final provider = context.read<CameraProvider>();
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
@@ -106,7 +132,7 @@ class _CameraScreenState extends State<CameraScreen>
               Slider(
                 value: provider.beautyLevel,
                 min: 0, max: 1,
-                activeColor: const Color(0xFFFFD54F),
+                activeColor: const Color(0xFFFFFC00),
                 onChanged: (value) {
                   provider.setBeautyLevel(value);
                   setSheetState(() {});
@@ -236,11 +262,11 @@ class _CameraScreenState extends State<CameraScreen>
                   },
                   child: Container(
                     decoration: BoxDecoration(
-                      color: selected ? const Color(0xFFFFD54F).withOpacity(.22)
+                      color: selected ? const Color(0xFFFFFC00).withOpacity(.22)
                           : Colors.white10,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: selected
-                          ? const Color(0xFFFFD54F) : Colors.white24,
+                          ? const Color(0xFFFFFC00) : Colors.white24,
                           width: selected ? 2 : 1)),
                     child: Column(mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -366,29 +392,35 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _takePhoto() async {
     final provider = context.read<CameraProvider>();
-    if (!provider.isCameraInitialized || provider.isRecording) return;
-    if (provider.timerSeconds > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('التقاط الصورة بعد ${provider.timerSeconds} ثوانٍ'),
-        duration: Duration(seconds: provider.timerSeconds),
-      ));
-      await Future.delayed(Duration(seconds: provider.timerSeconds));
+    if (_captureInProgress || !provider.isCameraInitialized || provider.isRecording) return;
+    _captureInProgress = true;
+    try {
+      final seconds = provider.timerSeconds;
+      if (seconds > 0) {
+        for (var remaining = seconds; remaining > 0; remaining--) {
+          if (!mounted || !provider.isCameraInitialized) return;
+          setState(() => _countdownValue = remaining);
+          await Future.delayed(const Duration(seconds: 1));
+        }
+      }
       if (!mounted || !provider.isCameraInitialized) return;
-    }
-    _shutterAnimation.forward(from: 0);
-    _flashAnimation.forward(from: 0);
-    SoundManager.playShutterSound();
-    final XFile? photo = await provider.takePicture();
-    if (photo != null && mounted) {
+      if (mounted) setState(() => _countdownValue = null);
+      _shutterAnimation.forward(from: 0);
+      _flashAnimation.forward(from: 0);
+      SoundManager.playShutterSound();
+      final XFile? photo = await provider.takePicture();
+      if (photo == null || !mounted) return;
       try {
-        final processedPath = await _imageEffects.process(
-          inputPath: photo.path,
-          filterId: provider.currentFilter,
-          beauty: provider.beautyLevel,
-          templateId: _selectedTemplate,
-          stickerId: _selectedSticker,
-          effectId: _selectedEffect,
-        );
+        // Decode/filter/beauty/frame work runs off the UI isolate so the
+        // shutter animation and preview remain responsive during processing.
+        final processedPath = await compute(_processPhotoInBackground, <String, Object?>{
+          'inputPath': photo.path,
+          'filterId': provider.currentFilter,
+          'beauty': provider.beautyLevel,
+          'templateId': _selectedTemplate,
+          'stickerId': _selectedSticker,
+          'effectId': _selectedEffect,
+        });
         if (mounted) _showPreviewScreen(processedPath);
       } catch (error) {
         if (mounted) {
@@ -398,6 +430,9 @@ class _CameraScreenState extends State<CameraScreen>
           _showPreviewScreen(photo.path);
         }
       }
+    } finally {
+      if (mounted) setState(() => _countdownValue = null);
+      _captureInProgress = false;
     }
   }
 
@@ -430,7 +465,7 @@ class _CameraScreenState extends State<CameraScreen>
             ListTile(
               title: Text(language.$2, style: const TextStyle(color: Colors.white)),
               trailing: app.currentLocale.languageCode == language.$1
-                  ? const Icon(Icons.check, color: Color(0xFFFFD54F)) : null,
+                  ? const Icon(Icons.check, color: Color(0xFFFFFC00)) : null,
               onTap: () {
                 app.setLanguage(language.$1);
                 Navigator.pop(sheetContext);
@@ -460,7 +495,7 @@ class _CameraScreenState extends State<CameraScreen>
                   : (seconds == 0 ? 'Off' : '$seconds seconds'),
                 style: const TextStyle(color: Colors.white)),
               trailing: provider.timerSeconds == seconds
-                  ? const Icon(Icons.check, color: Color(0xFFFFD54F)) : null,
+                  ? const Icon(Icons.check, color: Color(0xFFFFFC00)) : null,
               onTap: () {
                 provider.setTimerSeconds(seconds);
                 Navigator.pop(sheetContext);
@@ -477,18 +512,24 @@ class _CameraScreenState extends State<CameraScreen>
     required VoidCallback onTap,
   }) {
     return InkWell(
-      onTap: () {
-        setState(() => _quickMenuOpen = false);
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: const [BoxShadow(
+            color: Color(0x99000000), blurRadius: 7, spreadRadius: 0.5,
+            offset: Offset(0, 2))],
+        ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, color: const Color(0xFFFFD54F), size: 21),
+          Icon(icon, color: const Color(0xFFFFFC00), size: 21),
           const SizedBox(width: 12),
           Text(label, style: const TextStyle(
-            color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+            color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600,
+            shadows: [Shadow(color: Colors.black, blurRadius: 7)])),
         ]),
       ),
     );
@@ -500,76 +541,75 @@ class _CameraScreenState extends State<CameraScreen>
       start: 12,
       top: 8,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Material(
-            color: Colors.black.withOpacity(.48),
+            color: Colors.black.withOpacity(.42),
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: provider.toggleFlash,
-              child: SizedBox(width: 46, height: 46,
+              child: SizedBox(width: 44, height: 44,
                 child: Icon(
                   provider.flashMode == FlashMode.off ? Icons.flash_off
                     : provider.flashMode == FlashMode.auto ? Icons.flash_auto
                     : provider.flashMode == FlashMode.always ? Icons.flash_on
                     : Icons.flashlight_on,
-                  color: Colors.white, size: 23)),
+                  color: Colors.white, size: 22)),
             ),
           ),
-          const SizedBox(height: 10),
-          Material(
-            color: const Color(0xFFFFD900),
-            shape: const CircleBorder(),
-            elevation: 5,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => setState(() => _quickMenuOpen = !_quickMenuOpen),
-              child: SizedBox(
-                width: 58,
-                height: 58,
-                child: Padding(
-                  padding: const EdgeInsets.all(3),
-                  child: Image.asset(
-                    'assets/images/settings_cat.webp',
+          const SizedBox(height: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Transparent cat artwork: no yellow disc or square behind it.
+              InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => setState(() => _quickMenuOpen = !_quickMenuOpen),
+                child: SizedBox(
+                  width: 58, height: 58,
+                  child: Image.asset('assets/images/settings_cat.webp',
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.pets, color: Colors.white, size: 34),
-                  ),
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.pets, color: Color(0xFFFFFC00), size: 38)),
                 ),
               ),
-            ),
-          ),
-          ClipRect(
-            child: AnimatedSize(
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: _quickMenuOpen
-                ? Container(
-                    margin: const EdgeInsets.only(top: 10),
-                    constraints: const BoxConstraints(maxWidth: 218, maxHeight: 420),
-                    decoration: BoxDecoration(
-                      color: const Color(0xE91A1A1A),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.white24),
-                      boxShadow: const [BoxShadow(
-                        color: Colors.black54, blurRadius: 18, offset: Offset(0, 8))],
-                    ),
-                    child: SingleChildScrollView(
-                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        _quickMenuItem(icon: Icons.tune, label: isArabic ? 'الفلاتر' : 'Filters', onTap: () => _showToolSheet('filters')),
-                        _quickMenuItem(icon: Icons.auto_awesome, label: isArabic ? 'المؤثرات' : 'Effects', onTap: () => _showToolSheet('effects')),
-                        _quickMenuItem(icon: Icons.crop_original, label: isArabic ? 'القوالب الجاهزة' : 'Templates', onTap: () => _showToolSheet('templates')),
-                        _quickMenuItem(icon: Icons.emoji_emotions_outlined, label: isArabic ? 'الملصقات' : 'Stickers', onTap: () => _showToolSheet('stickers')),
-                        _quickMenuItem(icon: Icons.face_retouching_natural, label: isArabic ? 'تجميل الوجه' : 'Face beauty', onTap: _showBeautySheet),
-                        _quickMenuItem(icon: provider.gridEnabled ? Icons.grid_on : Icons.grid_off, label: isArabic ? 'الشبكة' : 'Grid', onTap: provider.toggleGrid),
-                        _quickMenuItem(icon: Icons.timer_outlined, label: isArabic ? 'المؤقت' : 'Timer', onTap: () => _showQuickTimerPicker(provider)),
-                        _quickMenuItem(icon: Icons.language, label: isArabic ? 'اللغات' : 'Languages', onTap: _showQuickLanguagePicker),
-                      ]),
-                    ),
-                  )
-                : const SizedBox(width: 1, height: 0),
-            ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+                width: _quickMenuOpen ? 226 : 0,
+                height: _quickMenuOpen ? 430 : 0,
+                clipBehavior: Clip.hardEdge,
+                decoration: const BoxDecoration(color: Colors.transparent),
+                child: _quickMenuOpen
+                    ? SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _quickMenuItem(icon: Icons.tune, label: isArabic ? 'الفلاتر' : 'Filters', onTap: () { setState(() => _quickMenuOpen = false); _showToolSheet('filters'); }),
+                            _quickMenuItem(icon: Icons.auto_awesome, label: isArabic ? 'المؤثرات' : 'Effects', onTap: () { setState(() => _quickMenuOpen = false); _showToolSheet('effects'); }),
+                            _quickMenuItem(icon: Icons.crop_original, label: isArabic ? 'القوالب' : 'Templates', onTap: () { setState(() => _quickMenuOpen = false); _showToolSheet('templates'); }),
+                            _quickMenuItem(icon: Icons.emoji_emotions_outlined, label: isArabic ? 'الملصقات' : 'Stickers', onTap: () { setState(() => _quickMenuOpen = false); _showToolSheet('stickers'); }),
+                            _quickMenuItem(icon: Icons.face_retouching_natural, label: isArabic ? 'تجميل الوجه' : 'Face beauty', onTap: () { setState(() => _quickMenuOpen = false); _showBeautySheet(); }),
+                            _quickMenuItem(icon: provider.gridEnabled ? Icons.grid_on : Icons.grid_off, label: isArabic ? 'الشبكة' : 'Grid', onTap: provider.toggleGrid),
+                            _quickMenuItem(icon: Icons.timer_outlined, label: isArabic ? 'المؤقت' : 'Timer', onTap: () { setState(() => _quickMenuOpen = false); _showQuickTimerPicker(provider); }),
+                            _quickMenuItem(icon: Icons.language, label: isArabic ? 'اللغات' : 'Languages', onTap: () { setState(() => _quickMenuOpen = false); _showQuickLanguagePicker(); }),
+                            _quickMenuItem(icon: _videoMode ? Icons.photo_camera : Icons.videocam,
+                              label: isArabic ? (_videoMode ? 'وضع الصور' : 'وضع الفيديو') : (_videoMode ? 'Photo mode' : 'Video mode'),
+                              onTap: () { setState(() { _videoMode = !_videoMode; _quickMenuOpen = false; }); }),
+                            if (_videoMode)
+                              _quickMenuItem(icon: provider.audioEnabled ? Icons.mic : Icons.mic_off,
+                                label: isArabic ? 'صوت الفيديو' : 'Video audio',
+                                onTap: () { setState(() => _quickMenuOpen = false); _toggleRecordingAudio(); }),
+                          ],
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
         ],
       ),
@@ -693,16 +733,8 @@ class _CameraScreenState extends State<CameraScreen>
             if (_selectedTemplate != null)
               Positioned.fill(
                 child: IgnorePointer(
-                  child: Container(
-                    margin: EdgeInsets.all(_selectedTemplate == 'instant' ? 22 : 12),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: _selectedTemplate == 'gold'
-                            ? const Color(0xFFFFD700) : Colors.white.withOpacity(.9),
-                        width: _selectedTemplate == 'film' ? 7 : 4),
-                      boxShadow: _selectedTemplate == 'classic'
-                          ? [BoxShadow(color: Colors.black.withOpacity(.35), blurRadius: 12)]
-                          : null),
+                  child: CustomPaint(
+                    painter: _TemplateOverlayPainter(_selectedTemplate!),
                   ),
                 ),
               ),
@@ -737,15 +769,29 @@ class _CameraScreenState extends State<CameraScreen>
               ),
             ),
 
-            _buildQuickMenu(provider),
-
-            if (provider.isCameraInitialized)
-              const Positioned(
-                bottom: 140,
-                left: 0,
-                right: 0,
-                child: FilterCarousel(),
+            if (_countdownValue != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      width: 142, height: 142,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(.48),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFFFFC00), width: 3),
+                      ),
+                      child: Text('$_countdownValue',
+                        style: const TextStyle(
+                          color: Color(0xFFFFFC00), fontSize: 82,
+                          fontWeight: FontWeight.w800, height: 1,
+                          shadows: [Shadow(color: Colors.black87, blurRadius: 12)])),
+                    ),
+                  ),
+                ),
               ),
+
+            _buildQuickMenu(provider),
 
             Positioned(
               bottom: 0,
@@ -760,6 +806,7 @@ class _CameraScreenState extends State<CameraScreen>
                 onVideoModeChanged: _setVideoMode,
                 onToggleAudio: _toggleRecordingAudio,
                 onOpenBeauty: _showBeautySheet,
+                onOpenGallery: _openGallery,
                 onOpenFilters: () => _showToolSheet('filters'),
                 onOpenTemplates: () => _showToolSheet('templates'),
                 onOpenStickers: () => _showToolSheet('stickers'),
@@ -771,6 +818,56 @@ class _CameraScreenState extends State<CameraScreen>
       ),
     );
   }
+}
+
+class _TemplateOverlayPainter extends CustomPainter {
+  final String templateId;
+  const _TemplateOverlayPainter(this.templateId);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gold = Paint()
+      ..color = const Color(0xFFFFD700)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    final subtle = Paint()
+      ..color = Colors.white.withOpacity(.48)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final rect = Offset.zero & size;
+    if (templateId == 'gold') {
+      canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(10), const Radius.circular(8)), gold);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(17), const Radius.circular(5)), subtle);
+    } else if (templateId == 'film') {
+      final band = Paint()..color = Colors.black.withOpacity(.56);
+      canvas.drawRect(Rect.fromLTWH(0, 0, size.width, 25), band);
+      canvas.drawRect(Rect.fromLTWH(0, size.height - 25, size.width, 25), band);
+      final hole = Paint()..color = const Color(0xFFFFFC00);
+      for (double x = 12; x < size.width - 8; x += 24) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 8, 11, 8), const Radius.circular(2)), hole);
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, size.height - 16, 11, 8), const Radius.circular(2)), hole);
+      }
+    } else if (templateId == 'instant') {
+      final fill = Paint()..color = Colors.white.withOpacity(.10);
+      canvas.drawRect(Rect.fromLTWH(10, size.height - 76, size.width - 20, 66), fill);
+      canvas.drawRect(rect.deflate(10), subtle);
+    } else {
+      // Classic uses discreet corner marks instead of a bright white box.
+      const length = 34.0;
+      for (final x in [12.0, size.width - 12]) {
+        for (final y in [12.0, size.height - 12]) {
+          final sx = x < size.width / 2 ? 1.0 : -1.0;
+          final sy = y < size.height / 2 ? 1.0 : -1.0;
+          canvas.drawLine(Offset(x, y), Offset(x + sx * length, y), subtle);
+          canvas.drawLine(Offset(x, y), Offset(x, y + sy * length), subtle);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TemplateOverlayPainter oldDelegate) =>
+      oldDelegate.templateId != templateId;
 }
 
 class _CameraStartupError extends StatelessWidget {
