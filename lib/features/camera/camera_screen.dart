@@ -806,7 +806,7 @@ class _CameraScreenState extends State<CameraScreen>
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(isArabic ? 'إيقاف الفلاش' : 'Turn flash off',
+                            Text(isArabic ? 'تفعيل فلاش السيلفي' : 'Enable selfie flash',
                               style: const TextStyle(color: Colors.white70, fontSize: 12)),
                             Switch(
                               value: _selfieFlashEnabled,
@@ -1342,56 +1342,77 @@ class _SelfieEdgeFlashPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     final strength = level.clamp(1, 4).toDouble();
-    final thickness = 10.0 + (strength * 9.0);
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
-    if (style == 'normal') {
-      final edgeGlow = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withOpacity(.42), color.withOpacity(.02), color.withOpacity(.02), color.withOpacity(.42)],
-          stops: const [0, .22, .78, 1],
-        ).createShader(rect);
-      canvas.drawRect(rect, edgeGlow);
-      final sideGlow = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [color.withOpacity(.62), Colors.transparent, Colors.transparent, color.withOpacity(.62)],
-          stops: const [0, .18, .82, 1],
-        ).createShader(rect);
-      canvas.drawRect(rect, sideGlow);
-    }
-    for (var i = 3; i >= 0; i--) {
-      final inset = i * (thickness / 4);
-      final frame = Rect.fromLTWH(inset, inset, size.width - inset * 2, size.height - inset * 2);
+    // A screen flash should illuminate the live selfie preview, not draw a
+    // decorative outline. Build wide, feathered light fields from all edges.
+    final band = (size.shortestSide * (style == 'circular' ? .24 : .18))
+        .clamp(72.0, 190.0);
+    final peak = (.22 + strength * .105).clamp(.0, .68);
+    final rect = Offset.zero & size;
+
+    void edge(Rect area, Alignment begin, Alignment end, List<double> stops) {
       final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = thickness / 2
-        ..color = color.withOpacity(.10 + (strength * .055))
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, thickness * (1.1 + i.toDouble() * .35));
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(frame, Radius.circular(style == 'circular' ? 34 + inset : 22 + inset)),
-        paint,
-      );
+        ..shader = LinearGradient(
+          begin: begin,
+          end: end,
+          colors: [
+            color.withOpacity(peak),
+            color.withOpacity(peak * .62),
+            color.withOpacity(peak * .16),
+            color.withOpacity(0),
+          ],
+          stops: stops,
+        ).createShader(area);
+      canvas.drawRect(area, paint);
     }
-    final core = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = thickness * .32
-      ..color = color.withOpacity(.88);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(thickness / 2, thickness / 2, size.width - thickness, size.height - thickness),
-        Radius.circular(style == 'circular' ? 34 : 20),
-      ),
-      core,
-    );
+
+    // Top and bottom glow. Circular mode uses a wider, softer falloff.
+    edge(Rect.fromLTWH(0, 0, size.width, band),
+        Alignment.topCenter, Alignment.bottomCenter,
+        style == 'circular' ? const [0, .22, .62, 1] : const [0, .14, .48, 1]);
+    edge(Rect.fromLTWH(0, size.height - band, size.width, band),
+        Alignment.bottomCenter, Alignment.topCenter,
+        style == 'circular' ? const [0, .22, .62, 1] : const [0, .14, .48, 1]);
+
+    // Side illumination extends the glow inward, like a front-screen flash.
+    edge(Rect.fromLTWH(0, 0, band, size.height),
+        Alignment.centerLeft, Alignment.centerRight,
+        style == 'circular' ? const [0, .18, .58, 1] : const [0, .12, .42, 1]);
+    edge(Rect.fromLTWH(size.width - band, 0, band, size.height),
+        Alignment.centerRight, Alignment.centerLeft,
+        style == 'circular' ? const [0, .18, .58, 1] : const [0, .12, .42, 1]);
+
+    // Soft corner pools remove the hard rectangular-frame appearance.
+    final cornerRadius = band * (style == 'circular' ? .92 : .68);
+    for (final center in <Offset>[
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+    ]) {
+      final cornerPaint = Paint()
+        ..shader = RadialGradient(
+          colors: [color.withOpacity(peak * .72), color.withOpacity(0)],
+        ).createShader(Rect.fromCircle(center: center, radius: cornerRadius));
+      canvas.drawCircle(center, cornerRadius, cornerPaint);
+    }
+    // A very light global lift keeps the centre from looking like a dark hole.
+    final lift = Paint()
+      ..shader = RadialGradient(
+        center: Alignment.center,
+        radius: 1.05,
+        colors: [color.withOpacity(.015 * strength), color.withOpacity(.045 * strength)],
+        stops: const [0, 1],
+      ).createShader(rect);
+    canvas.drawRect(rect, lift);
   }
 
   @override
   bool shouldRepaint(covariant _SelfieEdgeFlashPainter oldDelegate) =>
-      oldDelegate.level != level || oldDelegate.color != color || oldDelegate.style != style;
+      oldDelegate.level != level ||
+      oldDelegate.color != color ||
+      oldDelegate.style != style;
 }
 
 class _TemplateOverlayPainter extends CustomPainter {
