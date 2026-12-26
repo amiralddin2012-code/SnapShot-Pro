@@ -53,58 +53,6 @@ class BottomControlBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _ToolButton(
-                  icon: Icons.face_retouching_natural,
-                  label: l10n.reshape,
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenBeauty?.call();
-                  },
-                ),
-                _ToolButton(
-                  icon: Icons.tune,
-                  label: l10n.filters,
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenFilters?.call();
-                  },
-                ),
-                const SizedBox(width: 70),
-                _ToolButton(
-                  icon: Icons.auto_awesome,
-                  label: AppLocalizations.of(context).locale.languageCode == 'ar'
-                      ? 'القوالب' : 'Templates',
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenTemplates?.call();
-                  },
-                ),
-                _ToolButton(
-                  icon: Icons.blur_on,
-                  label: AppLocalizations.of(context).locale.languageCode == 'ar'
-                      ? 'المؤثرات' : 'Effects',
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenEffects?.call();
-                  },
-                ),
-                _ToolButton(
-                  icon: Icons.emoji_emotions_outlined,
-                  label: l10n.stickers,
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenStickers?.call();
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
