@@ -589,17 +589,11 @@ class _CameraScreenState extends State<CameraScreen>
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapDown: _onTapToFocus,
-                child: ColorFiltered(
-                  colorFilter: _previewEffectColor(_selectedEffect),
-                  child: ColorFiltered(
-                    colorFilter: _filterColor(provider.currentFilter),
-                    child: AndroidView(
-                      key: _cameraPreviewKey,
-                      viewType: 'snapshot_pro/camera_preview',
-                      onPlatformViewCreated: _onNativeCameraViewCreated,
-                      creationParamsCodec: const StandardMessageCodec(),
-                    ),
-                  ),
+                child: AndroidView(
+                  key: _cameraPreviewKey,
+                  viewType: 'snapshot_pro/camera_preview',
+                  onPlatformViewCreated: _onNativeCameraViewCreated,
+                  creationParamsCodec: const StandardMessageCodec(),
                 ),
               )
             else if (provider.isCameraInitialized && provider.cameraController != null)
@@ -633,6 +627,18 @@ class _CameraScreenState extends State<CameraScreen>
                 ),
               ),
 
+            if (Platform.isAndroid && provider.currentFilter != 'original') 
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(color: _androidFilterTint(provider.currentFilter)),
+                ),
+              ),
+            if (Platform.isAndroid && (_selectedEffect == 'fade' || _selectedEffect == 'matte'))
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(color: Color(0x18EEE6D7)),
+                ),
+              ),
             if (_selectedEffect == 'vignette')
               Positioned.fill(
                 child: IgnorePointer(
