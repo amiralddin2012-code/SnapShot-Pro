@@ -274,9 +274,9 @@ class _CameraScreenState extends State<CameraScreen>
     });
   }
 
-  void _toggleVideoMode() {
+  void _setVideoMode(bool enabled) {
     if (context.read<CameraProvider>().isRecording) return;
-    setState(() => _videoMode = !_videoMode);
+    setState(() => _videoMode = enabled);
   }
 
   Future<void> _toggleRecordingAudio() async {
@@ -576,7 +576,7 @@ class _CameraScreenState extends State<CameraScreen>
                 isRecording: provider.isRecording,
                 videoMode: _videoMode,
                 audioEnabled: provider.audioEnabled,
-                onToggleVideoMode: _toggleVideoMode,
+                onVideoModeChanged: _setVideoMode,
                 onToggleAudio: _toggleRecordingAudio,
                 onOpenBeauty: _showBeautySheet,
                 onOpenFilters: () => _showToolSheet('filters'),
