@@ -1,6 +1,12 @@
 package com.snapshotpro.app
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.content.Context
 import android.util.Log
 import android.view.View
@@ -19,6 +25,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.RgbFilter
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.OverlayEffect as Media3OverlayEffect
 import androidx.camera.media3.effect.Media3Effect
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -73,6 +82,11 @@ internal object NativeCameraXBridge {
     private var recording: androidx.camera.video.Recording? = null
     private var pendingStopResult: MethodChannel.Result? = null
     private var currentFilter = "original"
+    private var currentTemplate: String? = null
+    private var currentSticker: String? = null
+    private var overlayBitmap: Bitmap? = null
+    private var bitmapOverlay: BitmapOverlay? = null
+    private var media3OverlayEffect: Media3OverlayEffect? = null
     private var channelInstalled = false
 
     fun attach(owner: Activity, view: PreviewView) {
@@ -88,6 +102,7 @@ internal object NativeCameraXBridge {
                 "initialize" -> initialize(call, result)
                 "setLens" -> setLens(call, result)
                 "setFilter" -> setFilter(call, result)
+                "setOverlay" -> setOverlay(call, result)
                 "takePicture" -> takePicture(result)
                 "startRecording" -> startRecording(call, result)
                 "stopRecording" -> stopRecording(result)
@@ -181,7 +196,110 @@ internal object NativeCameraXBridge {
             "soft", "natural" -> listOf(Contrast(-0.12f))
             else -> emptyList()
         }
-        effect.setEffects(effects)
+        val combined = effects.toMutableList()
+        media3OverlayEffect?.let(combined::add)
+        effect.setEffects(combined)
+    }
+
+    private fun setOverlay(call: MethodCall, result: MethodChannel.Result) {
+        currentTemplate = call.argument<String>("templateId")?.takeIf { it != "none" }
+        currentSticker = call.argument<String>("stickerId")?.takeIf { it != "none" }
+        try {
+            rebuildOverlay()
+            applyFilter(currentFilter)
+            result.success(true)
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not update realtime overlay", error)
+            result.error("OVERLAY_FAILED", error.message, null)
+        }
+    }
+
+    /**
+     * Creates one transparent, frame-sized bitmap so the same selected frame/sticker
+     * is composited by Media3 into both the live preview and the encoded MP4.
+     * Face-anchored AR tracking is intentionally a separate ML pipeline.
+     */
+    private fun rebuildOverlay() {
+        bitmapOverlay?.release()
+        overlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+        bitmapOverlay = null
+        overlayBitmap = null
+        media3OverlayEffect = null
+        if (currentTemplate == null && currentSticker == null) return
+
+        val width = 720
+        val height = 1280
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+        }
+        val template = currentTemplate
+        if (template != null) {
+            val inset = if (template == "instant") 22f else 18f
+            paint.color = when (template) {
+                "gold" -> Color.rgb(218, 176, 70)
+                "classic", "instant" -> Color.WHITE
+                else -> Color.rgb(238, 238, 238)
+            }
+            paint.strokeWidth = when (template) {
+                "film" -> 28f
+                "gold" -> 18f
+                else -> 14f
+            }
+            canvas.drawRect(
+                RectF(inset, inset, width - inset, height - inset),
+                paint
+            )
+            if (template == "instant") {
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+                canvas.drawRect(
+                    RectF(inset, height - 118f, width - inset, height - inset),
+                    paint
+                )
+            } else if (template == "film") {
+                paint.style = Paint.Style.FILL
+                paint.color = Color.rgb(28, 28, 28)
+                val holeWidth = 28f
+                val holeHeight = 12f
+                var x = 42f
+                while (x < width - 42f) {
+                    canvas.drawRoundRect(
+                        RectF(x, 27f, x + holeWidth, 27f + holeHeight),
+                        3f, 3f, paint
+                    )
+                    canvas.drawRoundRect(
+                        RectF(x, height - 39f, x + holeWidth, height - 39f + holeHeight),
+                        3f, 3f, paint
+                    )
+                    x += 58f
+                }
+            }
+        }
+
+        val sticker = currentSticker
+        if (!sticker.isNullOrBlank()) {
+            paint.style = Paint.Style.FILL
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = 116f
+            paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            paint.setShadowLayer(10f, 0f, 4f, Color.argb(190, 0, 0, 0))
+            canvas.drawText(sticker, width / 2f, height * 0.30f, paint)
+            paint.clearShadowLayer()
+        }
+
+        val settings = StaticOverlaySettings.Builder()
+            .setScale(1f, 1f)
+            .setOverlayFrameAnchor(0f, 0f)
+            .setBackgroundFrameAnchor(0f, 0f)
+            .build()
+        val overlay = BitmapOverlay.createStaticBitmapOverlay(bitmap, settings)
+        overlayBitmap = bitmap
+        bitmapOverlay = overlay
+        media3OverlayEffect = Media3OverlayEffect(listOf(overlay))
     }
 
     private fun takePicture(result: MethodChannel.Result) {
