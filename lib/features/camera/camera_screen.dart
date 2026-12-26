@@ -431,7 +431,12 @@ class _CameraScreenState extends State<CameraScreen>
         }
       }
     } finally {
-      if (mounted) setState(() => _countdownValue = null);
+      if (mounted) {
+        setState(() {
+          _countdownValue = null;
+          _processingPhoto = false;
+        });
+      }
       _captureInProgress = false;
     }
   }
