@@ -830,7 +830,7 @@ class _CameraScreenState extends State<CameraScreen>
             if (isFront) centerX = viewWidth - centerX;
             final stickerSize = (faceWidth * .58).clamp(54.0, 112.0).toDouble();
             final roll = ((face['roll'] as num?)?.toDouble() ?? 0) * 0.01745329252;
-            final yaw = ((face['yaw'] as num?)?.toDouble() ?? 0).clamp(-35.0, 35.0);
+            final yaw = ((face['yaw'] as num?)?.toDouble() ?? 0).clamp(-35.0, 35.0).toDouble();
             final centerOffset = yaw * .45;
             return Stack(
               clipBehavior: Clip.none,
