@@ -12,6 +12,10 @@ class BottomControlBar extends StatelessWidget {
   final VoidCallback? onOpenTemplates;
   final VoidCallback? onOpenEffects;
   final bool isRecording;
+  final bool videoMode;
+  final bool audioEnabled;
+  final VoidCallback? onToggleVideoMode;
+  final VoidCallback? onToggleAudio;
 
   const BottomControlBar({
     super.key,
@@ -24,6 +28,10 @@ class BottomControlBar extends StatelessWidget {
     this.onOpenTemplates,
     this.onOpenEffects,
     this.isRecording = false,
+    this.videoMode = false,
+    this.audioEnabled = false,
+    this.onToggleVideoMode,
+    this.onToggleAudio,
   });
 
   @override
@@ -96,7 +104,36 @@ class BottomControlBar extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _ModePill(
+                label: AppLocalizations.of(context).locale.languageCode == 'ar'
+                    ? 'صورة' : 'Photo',
+                selected: !videoMode,
+                onTap: isRecording ? null : onToggleVideoMode,
+              ),
+              const SizedBox(width: 10),
+              _ModePill(
+                label: AppLocalizations.of(context).locale.languageCode == 'ar'
+                    ? 'فيديو' : 'Video',
+                selected: videoMode,
+                onTap: isRecording ? null : onToggleVideoMode,
+              ),
+              const SizedBox(width: 18),
+              _CircleIconButton(
+                icon: audioEnabled ? Icons.mic : Icons.mic_off,
+                tooltip: audioEnabled
+                    ? (AppLocalizations.of(context).locale.languageCode == 'ar'
+                        ? 'الصوت مفعّل' : 'Audio on')
+                    : (AppLocalizations.of(context).locale.languageCode == 'ar'
+                        ? 'التسجيل بلا صوت' : 'Record silently'),
+                onTap: isRecording ? () {} : () => onToggleAudio?.call(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
@@ -123,6 +160,42 @@ class BottomControlBar extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ModePill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _ModePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFFFD54F) : Colors.white12,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? const Color(0xFFFFD54F) : Colors.white30),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.black : Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
       ),
     );
   }
