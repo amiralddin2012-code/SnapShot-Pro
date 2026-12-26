@@ -113,9 +113,10 @@ internal object NativeCameraXBridge {
         try {
             if (controller == null) {
                 val cameraController = LifecycleCameraController(owner)
+                // Keep photo capture active initially. VideoCapture is enabled only
+                // when recording starts to reduce simultaneous camera stream pressure.
                 cameraController.setEnabledUseCases(
-                    androidx.camera.view.CameraController.IMAGE_CAPTURE or
-                        androidx.camera.view.CameraController.VIDEO_CAPTURE
+                    androidx.camera.view.CameraController.IMAGE_CAPTURE
                 )
                 val effect = Media3Effect(
                     owner,
@@ -219,6 +220,9 @@ internal object NativeCameraXBridge {
             return
         }
         try {
+            cameraController.setEnabledUseCases(
+                androidx.camera.view.CameraController.VIDEO_CAPTURE
+            )
             val directory = owner.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)
                 ?: owner.filesDir
             if (!directory.exists()) directory.mkdirs()
@@ -232,6 +236,13 @@ internal object NativeCameraXBridge {
             ) { event ->
                 if (event is VideoRecordEvent.Finalize) {
                     recording = null
+                    try {
+                        cameraController.setEnabledUseCases(
+                            androidx.camera.view.CameraController.IMAGE_CAPTURE
+                        )
+                    } catch (restoreError: Exception) {
+                        Log.e(TAG, "Could not restore photo capture use case", restoreError)
+                    }
                     val stopResult = pendingStopResult
                     pendingStopResult = null
                     if (event.hasError()) {
