@@ -575,7 +575,8 @@ class _CameraScreenState extends State<CameraScreen>
                       Icons.pets, color: Color(0xFFFFFC00), size: 38)),
                 ),
               ),
-              AnimatedContainer(
+              ClipRect(
+                child: AnimatedContainer(
                 duration: const Duration(milliseconds: 280),
                 curve: Curves.easeOutCubic,
                 width: _quickMenuOpen ? 226 : 0,
@@ -606,6 +607,7 @@ class _CameraScreenState extends State<CameraScreen>
                         ),
                       )
                     : const SizedBox.shrink(),
+                ),
               ),
             ],
           ),
