@@ -100,7 +100,23 @@ class _CameraScreenState extends State<CameraScreen>
 
   void _onNativeCameraViewCreated(int viewId) {
     if (!mounted || !Platform.isAndroid) return;
-    _initializeCamera(force: true);
+    _initializeCamera(force: true).then((_) {
+      if (mounted) _syncNativePreviewLook(context.read<CameraProvider>());
+    });
+  }
+
+  void _syncNativePreviewLook(CameraProvider provider) {
+    if (!Platform.isAndroid) return;
+    const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
+      'setPreviewLook',
+      {
+        'filterId': provider.currentFilter,
+        'effectId': _selectedEffect ?? 'none',
+      },
+    ).catchError((Object error) {
+      debugPrint('Native preview effect could not be applied: $error');
+      return false;
+    });
   }
 
   Future<void> _initializeCamera({bool force = false}) async {
@@ -283,12 +299,14 @@ class _CameraScreenState extends State<CameraScreen>
                   onTap: () async {
                     if (tool == 'filters') {
                       provider.setFilter(item['id']!);
+                      _syncNativePreviewLook(provider);
                     } else if (tool == 'templates') {
                       setState(() => _selectedTemplate =
                           item['id'] == 'none' ? null : item['id']);
                     } else if (tool == 'effects') {
                       setState(() => _selectedEffect =
                           item['id'] == 'none' ? null : item['id']);
+                      _syncNativePreviewLook(provider);
                     } else {
                       setState(() => _selectedSticker =
                           item['id'] == 'none' ? null : item['id']);
@@ -895,18 +913,6 @@ class _CameraScreenState extends State<CameraScreen>
                 ),
               ),
 
-            if (Platform.isAndroid && provider.currentFilter != 'original') 
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(color: _androidFilterTint(provider.currentFilter)),
-                ),
-              ),
-            if (Platform.isAndroid && (_selectedEffect == 'fade' || _selectedEffect == 'matte'))
-              const Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(color: Color(0x18EEE6D7)),
-                ),
-              ),
             if (_selectedEffect == 'vignette')
               Positioned.fill(
                 child: IgnorePointer(
