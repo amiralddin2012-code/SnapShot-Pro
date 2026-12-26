@@ -6,6 +6,7 @@ import android.util.Log
 import android.view.View
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.camera.view.video.AudioConfig
@@ -26,6 +27,7 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 @OptIn(UnstableApi::class)
 class CameraXPreviewFactory(
@@ -91,6 +93,7 @@ internal object NativeCameraXBridge {
                 "stopRecording" -> stopRecording(result)
                 "setFlash" -> setFlash(call, result)
                 "setZoom" -> setZoom(call, result)
+                "focus" -> focus(call, result)
                 "dispose" -> {
                     release()
                     result.success(null)
@@ -288,6 +291,37 @@ internal object NativeCameraXBridge {
             result.success(true)
         } catch (error: Exception) {
             result.error("FLASH_FAILED", error.message, null)
+        }
+    }
+
+    private fun focus(call: MethodCall, result: MethodChannel.Result) {
+        val cameraController = controller
+        val view = previewView
+        if (cameraController == null || view == null || view.width <= 0 || view.height <= 0) {
+            result.error("CAMERA_NOT_READY", "Camera preview is not ready for focus.", null)
+            return
+        }
+        val x = (call.argument<Double>("x") ?: 0.5).toFloat().coerceIn(0f, 1f)
+        val y = (call.argument<Double>("y") ?: 0.5).toFloat().coerceIn(0f, 1f)
+        try {
+            val point = view.meteringPointFactory.createPoint(
+                x * view.width.toFloat(),
+                y * view.height.toFloat()
+            )
+            val action = FocusMeteringAction.Builder(point)
+                .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                .build()
+            val future = cameraController.cameraControl.startFocusAndMetering(action)
+            future.addListener({
+                try {
+                    future.get()
+                    result.success(true)
+                } catch (error: Exception) {
+                    result.error("FOCUS_FAILED", error.message, null)
+                }
+            }, ContextCompat.getMainExecutor(activity ?: return))
+        } catch (error: Exception) {
+            result.error("FOCUS_FAILED", error.message, null)
         }
     }
 
