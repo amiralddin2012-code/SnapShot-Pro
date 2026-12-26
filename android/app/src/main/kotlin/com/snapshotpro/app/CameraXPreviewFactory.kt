@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.content.Context
 import android.util.Log
@@ -84,6 +86,7 @@ internal object NativeCameraXBridge {
     private var currentFilter = "original"
     private var currentTemplate: String? = null
     private var currentSticker: String? = null
+    private var currentCreativeEffect: String? = null
     private var overlayBitmap: Bitmap? = null
     private var bitmapOverlay: BitmapOverlay? = null
     private var media3OverlayEffect: Media3OverlayEffect? = null
@@ -204,6 +207,7 @@ internal object NativeCameraXBridge {
     private fun setOverlay(call: MethodCall, result: MethodChannel.Result) {
         currentTemplate = call.argument<String>("templateId")?.takeIf { it != "none" }
         currentSticker = call.argument<String>("stickerId")?.takeIf { it != "none" }
+        currentCreativeEffect = call.argument<String>("effectId")?.takeIf { it != "none" }
         try {
             rebuildOverlay()
             applyFilter(currentFilter)
@@ -225,7 +229,7 @@ internal object NativeCameraXBridge {
         bitmapOverlay = null
         overlayBitmap = null
         media3OverlayEffect = null
-        if (currentTemplate == null && currentSticker == null) return
+        if (currentTemplate == null && currentSticker == null && currentCreativeEffect == null) return
 
         val width = 720
         val height = 1280
@@ -275,6 +279,46 @@ internal object NativeCameraXBridge {
                         3f, 3f, paint
                     )
                     x += 58f
+                }
+            }
+        }
+
+        when (currentCreativeEffect) {
+            "vignette" -> {
+                paint.style = Paint.Style.FILL
+                paint.shader = RadialGradient(
+                    width / 2f, height / 2f, width * 0.78f,
+                    intArrayOf(Color.TRANSPARENT, Color.argb(142, 0, 0, 0)),
+                    floatArrayOf(0.52f, 1f), Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+                paint.shader = null
+            }
+            "glow" -> {
+                paint.style = Paint.Style.FILL
+                paint.shader = RadialGradient(
+                    width / 2f, height / 2f, width * 0.82f,
+                    intArrayOf(Color.argb(38, 255, 255, 255), Color.TRANSPARENT),
+                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+                paint.shader = null
+            }
+            "fade", "matte" -> {
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb(30, 238, 230, 215)
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+            }
+            "grain" -> {
+                paint.style = Paint.Style.FILL
+                val random = java.util.Random(27L)
+                repeat(3200) {
+                    val x = random.nextFloat() * width
+                    val y = random.nextFloat() * height
+                    val alpha = 12 + random.nextInt(25)
+                    val shade = if (random.nextBoolean()) 255 else 0
+                    paint.color = Color.argb(alpha, shade, shade, shade)
+                    canvas.drawPoint(x, y, paint)
                 }
             }
         }
