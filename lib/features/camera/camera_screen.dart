@@ -53,15 +53,27 @@ class _CameraScreenState extends State<CameraScreen>
 
   void _onNativeCameraViewCreated(int viewId) {
     if (!mounted || !Platform.isAndroid) return;
-    final provider = context.read<CameraProvider>();
-    provider.initializeCamera(provider.currentDirection, force: true);
+    _initializeCamera(force: true);
   }
 
   Future<void> _initializeCamera({bool force = false}) async {
     if (!mounted) return;
-    await context.read<CameraProvider>().initializeCamera(
-      context.read<CameraProvider>().currentDirection,
-      force: force,
+    final provider = context.read<CameraProvider>();
+    await provider.initializeCamera(provider.currentDirection, force: force);
+    if (mounted && Platform.isAndroid && provider.isCameraInitialized) {
+      await _syncNativeOverlay();
+    }
+  }
+
+  Future<void> _syncNativeOverlay() async {
+    if (!Platform.isAndroid) return;
+    await const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
+      'setOverlay',
+      <String, Object?>{
+        'templateId': _selectedTemplate ?? 'none',
+        'stickerId': _selectedSticker ?? 'none',
+        'effectId': _selectedEffect ?? 'none',
+      },
     );
   }
 
@@ -226,7 +238,18 @@ class _CameraScreenState extends State<CameraScreen>
                       setState(() => _selectedSticker =
                           item['id'] == 'none' ? null : item['id']);
                     }
-                    Navigator.pop(sheetContext);
+                    if (tool == 'templates' || tool == 'effects' || tool == 'stickers') {
+                      try {
+                        await _syncNativeOverlay();
+                      } on PlatformException catch (error) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text('تعذر تحديث المؤثر المباشر: ${error.message ?? error.code}'),
+                          ));
+                        }
+                      }
+                    }
+                    if (mounted) Navigator.pop(sheetContext);
                   },
                   child: Container(
                     decoration: BoxDecoration(
@@ -453,7 +476,7 @@ class _CameraScreenState extends State<CameraScreen>
                 ),
               ),
 
-            if (_selectedEffect == 'vignette')
+            if (!Platform.isAndroid && _selectedEffect == 'vignette')
               Positioned.fill(
                 child: IgnorePointer(
                   child: DecoratedBox(
@@ -468,7 +491,7 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                 ),
               ),
-            if (_selectedEffect == 'glow')
+            if (!Platform.isAndroid && _selectedEffect == 'glow')
               Positioned.fill(
                 child: IgnorePointer(
                   child: DecoratedBox(
@@ -483,7 +506,7 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                 ),
               ),
-            if (_selectedEffect == 'grain')
+            if (!Platform.isAndroid && _selectedEffect == 'grain')
               const Positioned.fill(
                 child: IgnorePointer(child: CustomPaint(painter: _LiveGrainPainter())),
               ),
@@ -504,7 +527,7 @@ class _CameraScreenState extends State<CameraScreen>
               ),
 
 
-            if (_selectedTemplate != null)
+            if (!Platform.isAndroid && _selectedTemplate != null)
               Positioned.fill(
                 child: IgnorePointer(
                   child: Container(
@@ -520,7 +543,7 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                 ),
               ),
-            if (_selectedSticker != null)
+            if (!Platform.isAndroid && _selectedSticker != null)
               Positioned(
                 top: MediaQuery.sizeOf(context).height * .28,
                 left: 0, right: 0,
