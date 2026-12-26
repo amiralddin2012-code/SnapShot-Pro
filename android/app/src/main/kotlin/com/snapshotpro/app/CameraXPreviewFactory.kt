@@ -255,6 +255,13 @@ internal object NativeCameraXBridge {
             result.success(output.absolutePath)
         } catch (error: Exception) {
             recording = null
+            try {
+                cameraController.setEnabledUseCases(
+                    androidx.camera.view.CameraController.IMAGE_CAPTURE
+                )
+            } catch (restoreError: Exception) {
+                Log.e(TAG, "Could not restore photo capture after recording start failure", restoreError)
+            }
             result.error("VIDEO_START_FAILED", error.message, null)
         }
     }
