@@ -28,9 +28,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.RgbFilter
-import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.CanvasOverlay
-import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.OverlayEffect as Media3OverlayEffect
 import androidx.camera.media3.effect.Media3Effect
 import io.flutter.plugin.common.BinaryMessenger
@@ -97,6 +95,9 @@ private data class TrackedFace(
 private class FaceStickerOverlay : CanvasOverlay(true) {
     @Volatile private var trackedFace: TrackedFace? = null
     @Volatile private var sticker: String? = null
+    private val overlayLock = Any()
+    private var staticOverlayBitmap: Bitmap? = null
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
@@ -111,7 +112,36 @@ private class FaceStickerOverlay : CanvasOverlay(true) {
         trackedFace = value
     }
 
+    fun updateStaticOverlay(draw: (Canvas) -> Unit) {
+        synchronized(overlayLock) {
+            val bitmap = staticOverlayBitmap
+                ?: Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888).also {
+                    staticOverlayBitmap = it
+                }
+            val bitmapCanvas = Canvas(bitmap)
+            bitmapCanvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+            draw(bitmapCanvas)
+        }
+    }
+
+    fun clearStaticOverlay() {
+        synchronized(overlayLock) {
+            staticOverlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+            staticOverlayBitmap = null
+        }
+    }
+
     override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
+        synchronized(overlayLock) {
+            staticOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
+                canvas.drawBitmap(
+                    bitmap,
+                    null,
+                    RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()),
+                    bitmapPaint
+                )
+            }
+        }
         val face = trackedFace ?: return
         val emoji = sticker ?: return
         if (emoji.isBlank()) return
@@ -138,8 +168,6 @@ internal object NativeCameraXBridge {
     private var currentTemplate: String? = null
     private var currentSticker: String? = null
     private var currentCreativeEffect: String? = null
-    private var overlayBitmap: Bitmap? = null
-    private var bitmapOverlay: BitmapOverlay? = null
     private var media3OverlayEffect: Media3OverlayEffect? = null
     private val faceStickerOverlay = FaceStickerOverlay()
     private var faceDetector: FaceDetector? = null
@@ -287,119 +315,88 @@ internal object NativeCameraXBridge {
      * Face-anchored AR tracking is intentionally a separate ML pipeline.
      */
     private fun rebuildOverlay() {
-        bitmapOverlay?.release()
-        overlayBitmap?.takeIf { !it.isRecycled }?.recycle()
-        bitmapOverlay = null
-        overlayBitmap = null
-        media3OverlayEffect = null
-        if (currentTemplate == null && currentSticker == null && currentCreativeEffect == null) {
-            media3OverlayEffect = Media3OverlayEffect(listOf(faceStickerOverlay))
-            return
-        }
+        // Keep one CanvasOverlay instance attached to Media3 for the camera's
+        // lifetime. Replacing/releasing TextureOverlay nodes on every tap could
+        // race the GL render thread and freeze/crash the preview.
+        faceStickerOverlay.updateStaticOverlay { canvas ->
+            val width = canvas.width.toFloat()
+            val height = canvas.height.toFloat()
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeJoin = Paint.Join.ROUND
+            }
+            val template = currentTemplate
+            if (template != null) {
+                val inset = if (template == "instant") 22f else 18f
+                paint.color = when (template) {
+                    "gold" -> Color.rgb(218, 176, 70)
+                    "classic", "instant" -> Color.WHITE
+                    else -> Color.rgb(238, 238, 238)
+                }
+                paint.strokeWidth = when (template) {
+                    "film" -> 28f
+                    "gold" -> 18f
+                    else -> 14f
+                }
+                canvas.drawRect(RectF(inset, inset, width - inset, height - inset), paint)
+                if (template == "instant") {
+                    paint.style = Paint.Style.FILL
+                    paint.color = Color.WHITE
+                    canvas.drawRect(RectF(inset, height - 118f, width - inset, height - inset), paint)
+                } else if (template == "film") {
+                    paint.style = Paint.Style.FILL
+                    paint.color = Color.rgb(28, 28, 28)
+                    val holeWidth = 28f
+                    val holeHeight = 12f
+                    var x = 42f
+                    while (x < width - 42f) {
+                        canvas.drawRoundRect(RectF(x, 27f, x + holeWidth, 27f + holeHeight), 3f, 3f, paint)
+                        canvas.drawRoundRect(RectF(x, height - 39f, x + holeWidth, height - 39f + holeHeight), 3f, 3f, paint)
+                        x += 58f
+                    }
+                }
+            }
 
-        val width = 720
-        val height = 1280
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeJoin = Paint.Join.ROUND
-        }
-        val template = currentTemplate
-        if (template != null) {
-            val inset = if (template == "instant") 22f else 18f
-            paint.color = when (template) {
-                "gold" -> Color.rgb(218, 176, 70)
-                "classic", "instant" -> Color.WHITE
-                else -> Color.rgb(238, 238, 238)
-            }
-            paint.strokeWidth = when (template) {
-                "film" -> 28f
-                "gold" -> 18f
-                else -> 14f
-            }
-            canvas.drawRect(
-                RectF(inset, inset, width - inset, height - inset),
-                paint
-            )
-            if (template == "instant") {
-                paint.style = Paint.Style.FILL
-                paint.color = Color.WHITE
-                canvas.drawRect(
-                    RectF(inset, height - 118f, width - inset, height - inset),
-                    paint
-                )
-            } else if (template == "film") {
-                paint.style = Paint.Style.FILL
-                paint.color = Color.rgb(28, 28, 28)
-                val holeWidth = 28f
-                val holeHeight = 12f
-                var x = 42f
-                while (x < width - 42f) {
-                    canvas.drawRoundRect(
-                        RectF(x, 27f, x + holeWidth, 27f + holeHeight),
-                        3f, 3f, paint
+            when (currentCreativeEffect) {
+                "vignette" -> {
+                    paint.style = Paint.Style.FILL
+                    paint.shader = RadialGradient(
+                        width / 2f, height / 2f, width * 0.78f,
+                        intArrayOf(Color.TRANSPARENT, Color.argb(142, 0, 0, 0)),
+                        floatArrayOf(0.52f, 1f), Shader.TileMode.CLAMP
                     )
-                    canvas.drawRoundRect(
-                        RectF(x, height - 39f, x + holeWidth, height - 39f + holeHeight),
-                        3f, 3f, paint
+                    canvas.drawRect(0f, 0f, width, height, paint)
+                    paint.shader = null
+                }
+                "glow" -> {
+                    paint.style = Paint.Style.FILL
+                    paint.shader = RadialGradient(
+                        width / 2f, height / 2f, width * 0.82f,
+                        intArrayOf(Color.argb(38, 255, 255, 255), Color.TRANSPARENT),
+                        floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
                     )
-                    x += 58f
+                    canvas.drawRect(0f, 0f, width, height, paint)
+                    paint.shader = null
+                }
+                "fade", "matte" -> {
+                    paint.style = Paint.Style.FILL
+                    paint.color = Color.argb(30, 238, 230, 215)
+                    canvas.drawRect(0f, 0f, width, height, paint)
+                }
+                "grain" -> {
+                    paint.style = Paint.Style.FILL
+                    val random = java.util.Random(27L)
+                    repeat(3200) {
+                        val x = random.nextFloat() * width
+                        val y = random.nextFloat() * height
+                        val alpha = 12 + random.nextInt(25)
+                        val shade = if (random.nextBoolean()) 255 else 0
+                        paint.color = Color.argb(alpha, shade, shade, shade)
+                        canvas.drawPoint(x, y, paint)
+                    }
                 }
             }
         }
-
-        when (currentCreativeEffect) {
-            "vignette" -> {
-                paint.style = Paint.Style.FILL
-                paint.shader = RadialGradient(
-                    width / 2f, height / 2f, width * 0.78f,
-                    intArrayOf(Color.TRANSPARENT, Color.argb(142, 0, 0, 0)),
-                    floatArrayOf(0.52f, 1f), Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
-                paint.shader = null
-            }
-            "glow" -> {
-                paint.style = Paint.Style.FILL
-                paint.shader = RadialGradient(
-                    width / 2f, height / 2f, width * 0.82f,
-                    intArrayOf(Color.argb(38, 255, 255, 255), Color.TRANSPARENT),
-                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
-                )
-                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
-                paint.shader = null
-            }
-            "fade", "matte" -> {
-                paint.style = Paint.Style.FILL
-                paint.color = Color.argb(30, 238, 230, 215)
-                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
-            }
-            "grain" -> {
-                paint.style = Paint.Style.FILL
-                val random = java.util.Random(27L)
-                repeat(3200) {
-                    val x = random.nextFloat() * width
-                    val y = random.nextFloat() * height
-                    val alpha = 12 + random.nextInt(25)
-                    val shade = if (random.nextBoolean()) 255 else 0
-                    paint.color = Color.argb(alpha, shade, shade, shade)
-                    canvas.drawPoint(x, y, paint)
-                }
-            }
-        }
-
-        // Face sticker is drawn dynamically by FaceStickerOverlay below.
-
-        val settings = StaticOverlaySettings.Builder()
-            .setScale(1f, 1f)
-            .setOverlayFrameAnchor(0f, 0f)
-            .setBackgroundFrameAnchor(0f, 0f)
-            .build()
-        val overlay = BitmapOverlay.createStaticBitmapOverlay(bitmap, settings)
-        overlayBitmap = bitmap
-        bitmapOverlay = overlay
-        media3OverlayEffect = Media3OverlayEffect(listOf(overlay, faceStickerOverlay))
     }
 
     private fun takePicture(result: MethodChannel.Result) {
@@ -601,11 +598,8 @@ internal object NativeCameraXBridge {
         controller = null
         try { media3Effect?.close() } catch (_: Exception) {}
         media3Effect = null
-        try { bitmapOverlay?.release() } catch (_: Exception) {}
-        bitmapOverlay = null
-        overlayBitmap?.takeIf { !it.isRecycled }?.recycle()
-        overlayBitmap = null
         media3OverlayEffect = null
+        faceStickerOverlay.clearStaticOverlay()
         previewView?.controller = null
     }
 
