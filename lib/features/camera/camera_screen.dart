@@ -40,6 +40,9 @@ class _CameraScreenState extends State<CameraScreen>
   Timer? _captureHoldTimer;
   bool _captureHoldTriggered = false;
   bool _capturePressWasRecording = false;
+  bool _capturePressBlocked = false;
+  bool _videoStartInProgress = false;
+  bool _videoStopInProgress = false;
   final Stopwatch _recordingStopwatch = Stopwatch();
   bool _quickMenuOpen = false;
   int? _countdownValue;
@@ -382,6 +385,11 @@ class _CameraScreenState extends State<CameraScreen>
   // starts video; recording then continues until the next shutter tap.
   void _onCapturePressDown() {
     final provider = context.read<CameraProvider>();
+    if (_videoStartInProgress || _videoStopInProgress) {
+      _capturePressBlocked = true;
+      return;
+    }
+    _capturePressBlocked = false;
     if (!provider.isCameraInitialized || _captureInProgress || _processingPhoto) return;
     _capturePressWasRecording = provider.isRecording;
     _captureHoldTriggered = false;
@@ -395,6 +403,10 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _onCapturePressUp() async {
+    if (_capturePressBlocked) {
+      _capturePressBlocked = false;
+      return;
+    }
     _captureHoldTimer?.cancel();
     if (_capturePressWasRecording) {
       _capturePressWasRecording = false;
@@ -408,13 +420,17 @@ class _CameraScreenState extends State<CameraScreen>
   void _onCapturePressCancel() {
     _captureHoldTimer?.cancel();
     _capturePressWasRecording = false;
+    _capturePressBlocked = false;
     // A canceled pointer gesture must not unexpectedly take a photo.
   }
 
   Future<void> _startVideoRecording() async {
     final provider = context.read<CameraProvider>();
+    if (_videoStartInProgress || _videoStopInProgress || provider.isRecording) return;
+    _videoStartInProgress = true;
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
     final started = await provider.startVideoRecording();
+    _videoStartInProgress = false;
     if (!mounted) return;
     if (!started) {
       _recordingStopwatch
@@ -449,10 +465,13 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _stopVideoRecordingAndSave() async {
     final provider = context.read<CameraProvider>();
+    if (_videoStopInProgress || _videoStartInProgress || !provider.isRecording) return;
+    _videoStopInProgress = true;
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
     _recordingTimer?.cancel();
     _recordingStopwatch.stop();
     final video = await provider.stopVideoRecording();
+    _videoStopInProgress = false;
     if (!mounted) return;
     setState(() {
       _recordingSeconds = 0;
