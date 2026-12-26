@@ -26,6 +26,7 @@ class _CameraScreenState extends State<CameraScreen>
   Offset? _focusPoint;
   bool _showFocusIndicator = false;
   bool _videoMode = false;
+  final GlobalKey _cameraPreviewKey = GlobalKey();
   String? _selectedTemplate;
   String? _selectedSticker;
   String? _selectedEffect;
@@ -254,7 +255,10 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   void _onTapToFocus(TapDownDetails details) {
-    final size = MediaQuery.sizeOf(context);
+    final renderObject = _cameraPreviewKey.currentContext?.findRenderObject();
+    final size = renderObject is RenderBox
+        ? renderObject.size
+        : MediaQuery.sizeOf(context);
     setState(() {
       _focusPoint = details.localPosition;
       _showFocusIndicator = true;
@@ -412,6 +416,7 @@ class _CameraScreenState extends State<CameraScreen>
                 behavior: HitTestBehavior.opaque,
                 onTapDown: _onTapToFocus,
                 child: AndroidView(
+                  key: _cameraPreviewKey,
                   viewType: 'snapshot_pro/camera_preview',
                   onPlatformViewCreated: _onNativeCameraViewCreated,
                   creationParamsCodec: const StandardMessageCodec(),
@@ -422,6 +427,7 @@ class _CameraScreenState extends State<CameraScreen>
                 behavior: HitTestBehavior.opaque,
                 onTapDown: _onTapToFocus,
                 child: ColorFiltered(
+                  key: _cameraPreviewKey,
                   colorFilter: _previewEffectColor(_selectedEffect),
                   child: ColorFiltered(
                     colorFilter: _filterColor(provider.currentFilter),
