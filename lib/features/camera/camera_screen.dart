@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
@@ -41,6 +42,12 @@ class _CameraScreenState extends State<CameraScreen>
   int? _countdownValue;
   bool _captureInProgress = false;
   bool _processingPhoto = false;
+  Timer? _menuAutoCloseTimer;
+  Timer? _recordingTimer;
+  int _recordingSeconds = 0;
+  bool _recordingBlinkVisible = true;
+  bool _selfieFlashEnabled = false;
+  int _selfieFlashLevel = 2;
   final GlobalKey _cameraPreviewKey = GlobalKey();
   String? _selectedTemplate;
   String? _selectedSticker;
@@ -81,6 +88,8 @@ class _CameraScreenState extends State<CameraScreen>
     WidgetsBinding.instance.removeObserver(this);
     _shutterAnimation.dispose();
     _flashAnimation.dispose();
+    _menuAutoCloseTimer?.cancel();
+    _recordingTimer?.cancel();
     super.dispose();
   }
 
@@ -334,6 +343,17 @@ class _CameraScreenState extends State<CameraScreen>
     if (!provider.isRecording) {
       final started = await provider.startVideoRecording();
       if (!mounted) return;
+      if (started) {
+        _recordingTimer?.cancel();
+        setState(() { _recordingSeconds = 0; _recordingBlinkVisible = true; });
+        _recordingTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
+          if (!mounted) { timer.cancel(); return; }
+          setState(() {
+            _recordingBlinkVisible = !_recordingBlinkVisible;
+            if (timer.tick.isEven) _recordingSeconds++;
+          });
+        });
+      }
       if (!started) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(provider.cameraError ??
@@ -342,6 +362,7 @@ class _CameraScreenState extends State<CameraScreen>
       }
       return;
     }
+    _recordingTimer?.cancel();
     final video = await provider.stopVideoRecording();
     if (!mounted) return;
     if (video == null) {
@@ -540,8 +561,134 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
+  void _openQuickMenu() {
+    _menuAutoCloseTimer?.cancel();
+    setState(() => _quickMenuOpen = true);
+    _menuAutoCloseTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && _quickMenuOpen) setState(() => _quickMenuOpen = false);
+    });
+  }
+
+  void _closeQuickMenu() {
+    _menuAutoCloseTimer?.cancel();
+    if (mounted) setState(() => _quickMenuOpen = false);
+  }
+
+  Future<void> _openShare() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await const MethodChannel('snapshot_pro/media').invokeMethod<bool>('openShare');
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('تعذر فتح المشاركة: ${error.message ?? 'خطأ غير معروف'}'),
+      ));
+    }
+  }
+
+  Future<void> _showSelfieFlashPicker() async {
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    const labelsAr = ['إيقاف', 'خفيف', 'متوسط', 'قوي', 'قوي جداً'];
+    const labelsEn = ['Off', 'Soft', 'Medium', 'Strong', 'Extra strong'];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF202020),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(isArabic ? 'فلاش السيلفي' : 'Selfie flash',
+                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(isArabic ? 'اختر سماكة هالة الضوء حول الشاشة' : 'Choose the edge-light thickness',
+                style: const TextStyle(color: Colors.white70)),
+              for (var level = 0; level < 5; level++)
+                ListTile(
+                  title: Text(isArabic ? labelsAr[level] : labelsEn[level],
+                    style: const TextStyle(color: Colors.white)),
+                  trailing: _selfieFlashLevel == level && _selfieFlashEnabled
+                    ? const Icon(Icons.check, color: Color(0xFFFFFC00)) : null,
+                  onTap: () {
+                    setState(() {
+                      _selfieFlashLevel = level == 0 ? 1 : level;
+                      _selfieFlashEnabled = level != 0;
+                    });
+                    setSheetState(() {});
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showVideoQualityPicker() async {
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    const qualities = ['SD', 'HD', 'FHD'];
+    const labels = ['480p', '720p', '1080p'];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF202020),
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(isArabic ? 'جودة الفيديو' : 'Video quality',
+              style: const TextStyle(color: Colors.white, fontSize: 18)),
+          ),
+          for (var i = 0; i < qualities.length; i++)
+            ListTile(
+              title: Text(labels[i], style: const TextStyle(color: Colors.white)),
+              trailing: providerQualityLabel(context) == qualities[i]
+                ? const Icon(Icons.check, color: Color(0xFFFFFC00)) : null,
+              onTap: () {
+                context.read<CameraProvider>().setVideoQuality(qualities[i]);
+                Navigator.pop(sheetContext);
+              },
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _quickMenuItem({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: const [BoxShadow(
+            color: Color(0x99000000), blurRadius: 7, spreadRadius: 0.5,
+            offset: Offset(0, 2))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: const Color(0xFFFFFC00), size: 21),
+          const SizedBox(width: 12),
+          Flexible(child: Text(label, style: const TextStyle(
+            color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600,
+            shadows: [Shadow(color: Colors.black87, blurRadius: 2)],
+          ))),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildQuickMenu(CameraProvider provider) {
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    final flashIcon = provider.flashMode == FlashMode.off ? Icons.flash_off
+      : provider.flashMode == FlashMode.auto ? Icons.flash_auto
+      : provider.flashMode == FlashMode.always ? Icons.flash_on : Icons.flashlight_on;
     return PositionedDirectional(
       start: 12,
       top: 8,
@@ -549,78 +696,98 @@ class _CameraScreenState extends State<CameraScreen>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Material(
-            color: Colors.black.withOpacity(.42),
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: provider.toggleFlash,
-              child: SizedBox(width: 44, height: 44,
-                child: Icon(
-                  provider.flashMode == FlashMode.off ? Icons.flash_off
-                    : provider.flashMode == FlashMode.auto ? Icons.flash_auto
-                    : provider.flashMode == FlashMode.always ? Icons.flash_on
-                    : Icons.flashlight_on,
-                  color: Colors.white, size: 22)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Transparent cat artwork: no yellow disc or square behind it.
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            _smallTopAction(Icons.share_outlined, isArabic ? 'مشاركة' : 'Share', _openShare),
+          ]),
+          const SizedBox(height: 5),
+          Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Column(mainAxisSize: MainAxisSize.min, children: [
               InkWell(
                 customBorder: const CircleBorder(),
-                onTap: () => setState(() => _quickMenuOpen = !_quickMenuOpen),
+                onTap: _quickMenuOpen ? _closeQuickMenu : _openQuickMenu,
                 child: SizedBox(
                   width: 58, height: 58,
                   child: Image.asset('assets/images/settings_cat.webp',
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
-                      Icons.pets, color: Color(0xFFFFFC00), size: 38)),
+                    errorBuilder: (_, __, ___) => const Icon(Icons.pets, color: Color(0xFFFFFC00), size: 38)),
                 ),
               ),
-              ClipRect(
-                child: AnimatedContainer(
-                duration: const Duration(milliseconds: 280),
+              if (!_quickMenuOpen)
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Text('الخيارات', style: TextStyle(
+                    color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700,
+                    shadows: [Shadow(color: Colors.black, blurRadius: 2)],
+                  )),
+                ),
+            ]),
+            const SizedBox(width: 8),
+            ClipRect(
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 320),
                 curve: Curves.easeOutCubic,
-                width: _quickMenuOpen ? 226 : 0,
-                height: _quickMenuOpen ? 430 : 0,
-                decoration: const BoxDecoration(color: Colors.transparent),
-                child: _quickMenuOpen
-                    ? SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _quickMenuItem(icon: Icons.tune, label: isArabic ? 'الفلاتر' : 'Filters', onTap: () { setState(() => _quickMenuOpen = false); _showToolSheet('filters'); }),
-                            _quickMenuItem(icon: Icons.auto_awesome, label: isArabic ? 'المؤثرات' : 'Effects', onTap: () { setState(() => _quickMenuOpen = false); _showToolSheet('effects'); }),
-                            _quickMenuItem(icon: Icons.crop_original, label: isArabic ? 'القوالب' : 'Templates', onTap: () { setState(() => _quickMenuOpen = false); _showToolSheet('templates'); }),
-                            _quickMenuItem(icon: Icons.emoji_emotions_outlined, label: isArabic ? 'الملصقات' : 'Stickers', onTap: () { setState(() => _quickMenuOpen = false); _showToolSheet('stickers'); }),
-                            _quickMenuItem(icon: Icons.face_retouching_natural, label: isArabic ? 'تجميل الوجه' : 'Face beauty', onTap: () { setState(() => _quickMenuOpen = false); _showBeautySheet(); }),
-                            _quickMenuItem(icon: provider.gridEnabled ? Icons.grid_on : Icons.grid_off, label: isArabic ? 'الشبكة' : 'Grid', onTap: provider.toggleGrid),
-                            _quickMenuItem(icon: Icons.timer_outlined, label: isArabic ? 'المؤقت' : 'Timer', onTap: () { setState(() => _quickMenuOpen = false); _showQuickTimerPicker(provider); }),
-                            _quickMenuItem(icon: Icons.language, label: isArabic ? 'اللغات' : 'Languages', onTap: () { setState(() => _quickMenuOpen = false); _showQuickLanguagePicker(); }),
-                            _quickMenuItem(icon: _videoMode ? Icons.photo_camera : Icons.videocam,
-                              label: isArabic ? (_videoMode ? 'وضع الصور' : 'وضع الفيديو') : (_videoMode ? 'Photo mode' : 'Video mode'),
-                              onTap: () { setState(() { _videoMode = !_videoMode; _quickMenuOpen = false; }); }),
-                            if (_videoMode)
-                              _quickMenuItem(icon: provider.audioEnabled ? Icons.mic : Icons.mic_off,
-                                label: isArabic ? 'صوت الفيديو' : 'Video audio',
-                                onTap: () { setState(() => _quickMenuOpen = false); _toggleRecordingAudio(); }),
-                          ],
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+                alignment: Alignment.topCenter,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  offset: _quickMenuOpen ? Offset.zero : const Offset(0, -0.08),
+                  child: SizedBox(
+                    width: _quickMenuOpen ? 226 : 0,
+                    child: _quickMenuOpen
+                      ? SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _quickMenuItem(icon: flashIcon, label: isArabic ? 'الفلاش' : 'Flash', onTap: () { _closeQuickMenu(); provider.toggleFlash(); }),
+                              _quickMenuItem(icon: Icons.flashlight_on, label: isArabic ? 'فلاش السيلفي' : 'Selfie flash', onTap: () { _closeQuickMenu(); _showSelfieFlashPicker(); }),
+                              _quickMenuItem(icon: Icons.high_quality, label: isArabic ? 'جودة الفيديو' : 'Video quality', onTap: () { _closeQuickMenu(); _showVideoQualityPicker(); }),
+                              _quickMenuItem(icon: Icons.tune, label: isArabic ? 'الفلاتر' : 'Filters', onTap: () { _closeQuickMenu(); _showToolSheet('filters'); }),
+                              _quickMenuItem(icon: Icons.auto_awesome, label: isArabic ? 'المؤثرات' : 'Effects', onTap: () { _closeQuickMenu(); _showToolSheet('effects'); }),
+                              _quickMenuItem(icon: Icons.crop_original, label: isArabic ? 'القوالب' : 'Templates', onTap: () { _closeQuickMenu(); _showToolSheet('templates'); }),
+                              _quickMenuItem(icon: Icons.emoji_emotions_outlined, label: isArabic ? 'الملصقات' : 'Stickers', onTap: () { _closeQuickMenu(); _showToolSheet('stickers'); }),
+                              _quickMenuItem(icon: Icons.face_retouching_natural, label: isArabic ? 'تجميل الوجه' : 'Face beauty', onTap: () { _closeQuickMenu(); _showBeautySheet(); }),
+                              _quickMenuItem(icon: provider.gridEnabled ? Icons.grid_on : Icons.grid_off, label: isArabic ? 'الشبكة' : 'Grid', onTap: () { _closeQuickMenu(); provider.toggleGrid(); }),
+                              _quickMenuItem(icon: Icons.timer_outlined, label: isArabic ? 'المؤقت' : 'Timer', onTap: () { _closeQuickMenu(); _showQuickTimerPicker(provider); }),
+                              _quickMenuItem(icon: Icons.language, label: isArabic ? 'اللغات' : 'Languages', onTap: () { _closeQuickMenu(); _showQuickLanguagePicker(); }),
+                              _quickMenuItem(icon: _videoMode ? Icons.photo_camera : Icons.videocam,
+                                label: isArabic ? (_videoMode ? 'وضع الصور' : 'وضع الفيديو') : (_videoMode ? 'Photo mode' : 'Video mode'),
+                                onTap: () { _closeQuickMenu(); setState(() => _videoMode = !_videoMode); }),
+                              if (_videoMode)
+                                _quickMenuItem(icon: provider.audioEnabled ? Icons.mic : Icons.mic_off,
+                                  label: isArabic ? 'صوت الفيديو' : 'Video audio',
+                                  onTap: () { _closeQuickMenu(); _toggleRecordingAudio(); }),
+                            ],
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                  ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ]),
         ],
       ),
     );
   }
+
+  Widget _smallTopAction(IconData icon, String tooltip, VoidCallback onTap) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withOpacity(.28),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(width: 42, height: 42,
+            child: Icon(icon, color: Colors.white, size: 21)),
+        ),
+      ),
+    );
+  }
+
+  Widget providerQualityLabel(BuildContext context) =>
+      Text(context.watch<CameraProvider>().videoQuality);
 
   @override
   Widget build(BuildContext context) {
@@ -810,6 +977,13 @@ class _CameraScreenState extends State<CameraScreen>
                 ),
               ),
 
+            if (_selfieFlashEnabled && provider.currentDirection == CameraLensDirection.front)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _SelfieEdgeFlashPainter(_selfieFlashLevel)),
+                ),
+              ),
+
             if (_countdownValue != null)
               Positioned.fill(
                 child: IgnorePointer(
@@ -842,6 +1016,8 @@ class _CameraScreenState extends State<CameraScreen>
                 onCapture: _capture,
                 onToggleCamera: () => provider.toggleCamera(),
                 isRecording: provider.isRecording,
+                recordingSeconds: _recordingSeconds,
+                recordingBlink: _recordingBlinkVisible,
                 videoMode: _videoMode,
                 audioEnabled: provider.audioEnabled,
                 onVideoModeChanged: _setVideoMode,
@@ -859,6 +1035,43 @@ class _CameraScreenState extends State<CameraScreen>
       ),
     );
   }
+}
+
+class _SelfieEdgeFlashPainter extends CustomPainter {
+  final int level;
+  const _SelfieEdgeFlashPainter(this.level);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final thickness = 10.0 + (level.clamp(1, 4) * 9.0);
+    for (var i = 3; i >= 0; i--) {
+      final inset = i * (thickness / 4);
+      final rect = Rect.fromLTWH(inset, inset, size.width - inset * 2, size.height - inset * 2);
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = thickness / 2
+        ..color = Colors.white.withOpacity(.10 + (level.clamp(1, 4) * .045))
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, thickness * (1.1 + i * .35));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, Radius.circular(24 + inset)),
+        paint,
+      );
+    }
+    final core = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = thickness * .32
+      ..color = Colors.white.withOpacity(.88);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(thickness / 2, thickness / 2, size.width - thickness, size.height - thickness),
+        const Radius.circular(20),
+      ),
+      core,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SelfieEdgeFlashPainter oldDelegate) => oldDelegate.level != level;
 }
 
 class _TemplateOverlayPainter extends CustomPainter {
@@ -1146,21 +1359,21 @@ class _LiveGrainPainter extends CustomPainter {
 Color _androidFilterTint(String id) {
   switch (id) {
     case 'bw':
-      return const Color(0x38808080);
+      return const Color(0x66808080);
     case 'warm':
     case 'vintage':
     case 'retro':
-      return const Color(0x20FF9A45);
+      return const Color(0x4DFF9A45);
     case 'cool':
-      return const Color(0x204A9DFF);
+      return const Color(0x554A9DFF);
     case 'vivid':
     case 'ins_style':
-      return const Color(0x14FFFFFF);
+      return const Color(0x30FFFFFF);
     case 'soft':
     case 'natural':
-      return const Color(0x16FFF0D8);
+      return const Color(0x42FFF0D8);
     case 'dramatic':
-      return const Color(0x26000000);
+      return const Color(0x55000000);
     default:
       return Colors.transparent;
   }
