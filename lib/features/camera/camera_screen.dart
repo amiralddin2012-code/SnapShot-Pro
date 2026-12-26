@@ -145,6 +145,14 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _showToolSheet(String tool) async {
     final provider = context.read<CameraProvider>();
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    if (provider.isRecording && tool != 'filters') {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(isArabic
+            ? 'أوقف التسجيل أولاً لتغيير القوالب أو الملصقات أو المؤثرات.'
+            : 'Stop recording before changing frames, stickers or effects.'),
+      ));
+      return;
+    }
     final Map<String, List<Map<String, String>>> choices = {
       'filters': [
         {'id':'original','icon':'◯','ar':'الأصلي','en':'Original'},
