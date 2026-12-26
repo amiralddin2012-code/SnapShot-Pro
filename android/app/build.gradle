@@ -47,14 +47,9 @@ dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.22"
     implementation 'androidx.multidex:multidex:2.0.1'
 
-    // Native CameraX pipeline for GPU effects shared by preview and video.
     def cameraxVersion = "1.5.3"
     implementation "androidx.camera:camera-camera2:${cameraxVersion}"
     implementation "androidx.camera:camera-lifecycle:${cameraxVersion}"
     implementation "androidx.camera:camera-view:${cameraxVersion}"
     implementation "androidx.camera:camera-video:${cameraxVersion}"
-    implementation "androidx.camera.media3:media3-effect:1.0.0-alpha04"
-    implementation "androidx.media3:media3-effect:1.8.0"
-    // On-device face landmarks and tracking for live sticker anchoring.
-    implementation "com.google.mlkit:face-detection:16.1.7"
 }
