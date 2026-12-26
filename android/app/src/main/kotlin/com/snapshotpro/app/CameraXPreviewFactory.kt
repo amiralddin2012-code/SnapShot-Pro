@@ -15,6 +15,7 @@ import android.view.View
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageProxy
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.camera.view.video.AudioConfig
@@ -28,6 +29,7 @@ import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.CanvasOverlay
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.OverlayEffect as Media3OverlayEffect
 import androidx.camera.media3.effect.Media3Effect
@@ -39,6 +41,13 @@ import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.Face
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetector
+import com.google.mlkit.vision.face.FaceDetectorOptions
 
 @OptIn(UnstableApi::class)
 class CameraXPreviewFactory(
@@ -73,6 +82,48 @@ private class CameraXPreviewPlatformView(
     }
 }
 
+private data class TrackedFace(
+    val centerX: Float,
+    val top: Float,
+    val width: Float
+)
+
+/**
+ * A timestamp-driven Media3 overlay. Face coordinates are updated by ML Kit's
+ * ImageAnalysis pipeline and consumed by the same GPU graph used for preview
+ * and video encoding, so the sticker is burned into the recorded MP4.
+ */
+@OptIn(UnstableApi::class)
+private class FaceStickerOverlay : CanvasOverlay() {
+    @Volatile private var trackedFace: TrackedFace? = null
+    @Volatile private var sticker: String? = null
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        setShadowLayer(10f, 0f, 4f, Color.argb(190, 0, 0, 0))
+    }
+
+    fun setSticker(value: String?) {
+        sticker = value
+    }
+
+    fun setTrackedFace(value: TrackedFace?) {
+        trackedFace = value
+    }
+
+    override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
+        val face = trackedFace ?: return
+        val emoji = sticker ?: return
+        if (emoji.isBlank()) return
+        val size = (face.width * canvas.width * 0.92f).coerceIn(48f, 240f)
+        paint.textSize = size
+        paint.color = Color.WHITE
+        val x = face.centerX * canvas.width
+        val y = (face.top * canvas.height - size * 0.08f).coerceIn(size, canvas.height.toFloat())
+        canvas.drawText(emoji, x, y, paint)
+    }
+}
+
 @OptIn(UnstableApi::class)
 internal object NativeCameraXBridge {
     private const val TAG = "SnapShotCameraX"
@@ -90,6 +141,10 @@ internal object NativeCameraXBridge {
     private var overlayBitmap: Bitmap? = null
     private var bitmapOverlay: BitmapOverlay? = null
     private var media3OverlayEffect: Media3OverlayEffect? = null
+    private val faceStickerOverlay = FaceStickerOverlay()
+    private var faceDetector: FaceDetector? = null
+    private var faceAnalysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var smoothedFace: TrackedFace? = null
     private var channelInstalled = false
 
     fun attach(owner: Activity, view: PreviewView) {
@@ -148,6 +203,7 @@ internal object NativeCameraXBridge {
                 controller = cameraController
                 view.controller = cameraController
                 cameraController.bindToLifecycle(owner as LifecycleOwner)
+                configureFaceTracking(cameraController, owner)
             }
             val direction = call.argument<String>("direction") ?: "back"
             controller?.cameraSelector = if (direction == "front") {
@@ -214,6 +270,7 @@ internal object NativeCameraXBridge {
         currentTemplate = call.argument<String>("templateId")?.takeIf { it != "none" }
         currentSticker = call.argument<String>("stickerId")?.takeIf { it != "none" }
         currentCreativeEffect = call.argument<String>("effectId")?.takeIf { it != "none" }
+        faceStickerOverlay.setSticker(currentSticker)
         try {
             rebuildOverlay()
             applyFilter(currentFilter)
@@ -235,7 +292,10 @@ internal object NativeCameraXBridge {
         bitmapOverlay = null
         overlayBitmap = null
         media3OverlayEffect = null
-        if (currentTemplate == null && currentSticker == null && currentCreativeEffect == null) return
+        if (currentTemplate == null && currentSticker == null && currentCreativeEffect == null) {
+            media3OverlayEffect = Media3OverlayEffect(listOf(faceStickerOverlay))
+            return
+        }
 
         val width = 720
         val height = 1280
@@ -329,17 +389,7 @@ internal object NativeCameraXBridge {
             }
         }
 
-        val sticker = currentSticker
-        if (!sticker.isNullOrBlank()) {
-            paint.style = Paint.Style.FILL
-            paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.CENTER
-            paint.textSize = 116f
-            paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            paint.setShadowLayer(10f, 0f, 4f, Color.argb(190, 0, 0, 0))
-            canvas.drawText(sticker, width / 2f, height * 0.30f, paint)
-            paint.clearShadowLayer()
-        }
+        // Face sticker is drawn dynamically by FaceStickerOverlay below.
 
         val settings = StaticOverlaySettings.Builder()
             .setScale(1f, 1f)
@@ -349,7 +399,7 @@ internal object NativeCameraXBridge {
         val overlay = BitmapOverlay.createStaticBitmapOverlay(bitmap, settings)
         overlayBitmap = bitmap
         bitmapOverlay = overlay
-        media3OverlayEffect = Media3OverlayEffect(listOf(overlay))
+        media3OverlayEffect = Media3OverlayEffect(listOf(overlay, faceStickerOverlay))
     }
 
     private fun takePicture(result: MethodChannel.Result) {
@@ -542,6 +592,11 @@ internal object NativeCameraXBridge {
         recording = null
         pendingStopResult?.error("CAMERA_RELEASED", "Camera was released.", null)
         pendingStopResult = null
+        try { controller?.clearImageAnalysisAnalyzer() } catch (_: Exception) {}
+        try { faceDetector?.close() } catch (_: Exception) {}
+        faceDetector = null
+        smoothedFace = null
+        faceStickerOverlay.setTrackedFace(null)
         try { controller?.unbind() } catch (_: Exception) {}
         controller = null
         try { media3Effect?.close() } catch (_: Exception) {}
@@ -557,8 +612,87 @@ internal object NativeCameraXBridge {
     fun detach(view: PreviewView) {
         if (previewView === view) {
             release()
+            if (!faceAnalysisExecutor.isShutdown) faceAnalysisExecutor.shutdown()
+            faceAnalysisExecutor = Executors.newSingleThreadExecutor()
             previewView = null
             activity = null
         }
+    }
+
+    private fun configureFaceTracking(cameraController: LifecycleCameraController, owner: Activity) {
+        try {
+            if (faceAnalysisExecutor.isShutdown) {
+                faceAnalysisExecutor = Executors.newSingleThreadExecutor()
+            }
+            val options = FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
+                .enableTracking()
+                .setMinFaceSize(0.12f)
+                .build()
+            faceDetector?.close()
+            faceDetector = FaceDetection.getClient(options)
+            cameraController.setImageAnalysisAnalyzer(
+                faceAnalysisExecutor,
+                androidx.camera.core.ImageAnalysis.Analyzer { imageProxy ->
+                    analyzeFaceFrame(imageProxy)
+                }
+            )
+        } catch (error: Exception) {
+            Log.e(TAG, "Face tracking could not be initialized; camera remains available", error)
+        }
+    }
+
+    private fun analyzeFaceFrame(imageProxy: ImageProxy) {
+        val mediaImage = imageProxy.image
+        val detector = faceDetector
+        if (mediaImage == null || detector == null) {
+            imageProxy.close()
+            return
+        }
+        val rotation = imageProxy.imageInfo.rotationDegrees
+        val input = try {
+            InputImage.fromMediaImage(mediaImage, rotation)
+        } catch (error: Exception) {
+            imageProxy.close()
+            Log.w(TAG, "Could not create ML Kit input image", error)
+            return
+        }
+        val orientedWidth = if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
+        val orientedHeight = if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
+        detector.process(input)
+            .addOnSuccessListener { faces ->
+                val face = faces.maxByOrNull { it.boundingBox.width().toLong() * it.boundingBox.height().toLong() }
+                updateTrackedFace(face, orientedWidth, orientedHeight)
+            }
+            .addOnFailureListener { error ->
+                Log.w(TAG, "Face detection frame failed", error)
+            }
+            .addOnCompleteListener {
+                imageProxy.close()
+            }
+    }
+
+    @Synchronized
+    private fun updateTrackedFace(face: Face?, frameWidth: Int, frameHeight: Int) {
+        if (face == null || frameWidth <= 0 || frameHeight <= 0) {
+            smoothedFace = null
+            faceStickerOverlay.setTrackedFace(null)
+            return
+        }
+        val bounds = face.boundingBox
+        val target = TrackedFace(
+            centerX = (bounds.exactCenterX() / frameWidth).coerceIn(0f, 1f),
+            top = (bounds.top.toFloat() / frameHeight).coerceIn(0f, 1f),
+            width = (bounds.width().toFloat() / frameWidth).coerceIn(0.02f, 1f)
+        )
+        val previous = smoothedFace
+        val smoothed = if (previous == null) target else TrackedFace(
+            centerX = previous.centerX * 0.62f + target.centerX * 0.38f,
+            top = previous.top * 0.62f + target.top * 0.38f,
+            width = previous.width * 0.62f + target.width * 0.38f
+        )
+        smoothedFace = smoothed
+        faceStickerOverlay.setTrackedFace(smoothed)
     }
 }
