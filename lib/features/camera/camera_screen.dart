@@ -40,6 +40,7 @@ class _CameraScreenState extends State<CameraScreen>
   bool _quickMenuOpen = false;
   int? _countdownValue;
   bool _captureInProgress = false;
+  bool _processingPhoto = false;
   final GlobalKey _cameraPreviewKey = GlobalKey();
   String? _selectedTemplate;
   String? _selectedSticker;
@@ -409,8 +410,9 @@ class _CameraScreenState extends State<CameraScreen>
       final XFile? photo = await provider.takePicture();
       if (photo == null || !mounted) return;
       try {
-        // Decode/filter/beauty/frame work runs off the UI isolate so the
-        // shutter animation and preview remain responsive during processing.
+        // Show explicit feedback while the CPU image pipeline runs off the UI
+        // isolate; this keeps the camera screen responsive on slower phones.
+        if (mounted) setState(() => _processingPhoto = true);
         final processedPath = await compute(_processPhotoInBackground, <String, Object?>{
           'inputPath': photo.path,
           'filterId': provider.currentFilter,
@@ -767,6 +769,41 @@ class _CameraScreenState extends State<CameraScreen>
                 },
               ),
             ),
+
+            if (_processingPhoto)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    color: Color(0x66000000),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: Color(0xFFFFFC00),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            AppLocalizations.of(context).locale.languageCode == 'ar'
+                                ? 'جارٍ معالجة الصورة...'
+                                : 'Processing photo...',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
 
             if (_countdownValue != null)
               Positioned.fill(
