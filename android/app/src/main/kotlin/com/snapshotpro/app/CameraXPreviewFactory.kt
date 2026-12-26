@@ -72,6 +72,7 @@ internal object NativeCameraXBridge {
     private var previewView: PreviewView? = null
     private var controller: LifecycleCameraController? = null
     private var currentDirection: String = "front"
+    private var selectedVideoQuality: String = "HD"
     private var recording: androidx.camera.video.Recording? = null
     private var pendingStopResult: MethodChannel.Result? = null
     private var channelInstalled = false
@@ -129,6 +130,15 @@ internal object NativeCameraXBridge {
         val nextController = LifecycleCameraController(owner)
         nextController.setImageCaptureMode(
             androidx.camera.core.ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+        )
+        nextController.setVideoCaptureQualitySelector(
+            QualitySelector.from(
+                when (selectedVideoQuality) {
+                    "SD" -> Quality.SD
+                    "FHD" -> Quality.FHD
+                    else -> Quality.HD
+                }
+            )
         )
         nextController.setEnabledUseCases(
             androidx.camera.view.CameraController.IMAGE_CAPTURE
@@ -314,6 +324,7 @@ internal object NativeCameraXBridge {
                 else -> Quality.HD
             }
             cameraController.setVideoCaptureQualitySelector(QualitySelector.from(quality))
+            selectedVideoQuality = call.argument<String>("quality") ?: "HD"
             result.success(true)
         } catch (error: Exception) {
             result.error("VIDEO_QUALITY_FAILED", error.message ?: "Could not set video quality.", null)
