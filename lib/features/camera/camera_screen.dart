@@ -545,7 +545,7 @@ class _CameraScreenState extends State<CameraScreen>
           ),
           const SizedBox(height: 10),
           Material(
-            color: const Color(0xFFFFD54F),
+            color: Colors.transparent,
             shape: const CircleBorder(),
             elevation: 5,
             child: InkWell(
