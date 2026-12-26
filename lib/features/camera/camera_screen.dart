@@ -76,7 +76,6 @@ class _CameraScreenState extends State<CameraScreen>
       vsync: this,
       duration: const Duration(milliseconds: 150),
     );
-    if (Platform.isAndroid) _subscribeToFaceTracking();
     if (!Platform.isAndroid) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _initializeCamera();
@@ -109,6 +108,9 @@ class _CameraScreenState extends State<CameraScreen>
 
   void _onNativeCameraViewCreated(int viewId) {
     if (!mounted || !Platform.isAndroid) return;
+    // Register the face EventChannel only after the native PlatformView has
+    // installed its handler; subscribing in initState races native setup.
+    _subscribeToFaceTracking();
     _initializeCamera(force: true).then((_) {
       if (mounted) _syncNativePreviewLook(context.read<CameraProvider>());
     });
