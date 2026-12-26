@@ -66,18 +66,6 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Future<void> _syncNativeOverlay() async {
-    if (!Platform.isAndroid) return;
-    await const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
-      'setOverlay',
-      <String, Object?>{
-        'templateId': _selectedTemplate ?? 'none',
-        'stickerId': _selectedSticker ?? 'none',
-        'effectId': _selectedEffect ?? 'none',
-      },
-    );
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -246,17 +234,6 @@ class _CameraScreenState extends State<CameraScreen>
                     } else {
                       setState(() => _selectedSticker =
                           item['id'] == 'none' ? null : item['id']);
-                    }
-                    if (tool == 'templates' || tool == 'effects' || tool == 'stickers') {
-                      try {
-                        await _syncNativeOverlay();
-                      } on PlatformException catch (error) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text('تعذر تحديث المؤثر المباشر: ${error.message ?? error.code}'),
-                          ));
-                        }
-                      }
                     }
                     if (mounted) Navigator.pop(sheetContext);
                   },
@@ -545,18 +522,24 @@ class _CameraScreenState extends State<CameraScreen>
           ),
           const SizedBox(height: 10),
           Material(
-            color: Colors.transparent,
+            color: const Color(0xFFFFD900),
             shape: const CircleBorder(),
             elevation: 5,
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: () => setState(() => _quickMenuOpen = !_quickMenuOpen),
-              child: SizedBox(width: 58, height: 58,
-                child: Image.asset(
-                  'assets/images/settings_cat.webp',
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.settings, color: Colors.white, size: 28),
-                )),
+              child: SizedBox(
+                width: 58,
+                height: 58,
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Image.asset(
+                    'assets/images/settings_cat.webp',
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.pets, color: Colors.white, size: 34),
+                  ),
+                ),
+              ),
             ),
           ),
           ClipRect(
@@ -609,11 +592,17 @@ class _CameraScreenState extends State<CameraScreen>
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapDown: _onTapToFocus,
-                child: AndroidView(
-                  key: _cameraPreviewKey,
-                  viewType: 'snapshot_pro/camera_preview',
-                  onPlatformViewCreated: _onNativeCameraViewCreated,
-                  creationParamsCodec: const StandardMessageCodec(),
+                child: ColorFiltered(
+                  colorFilter: _previewEffectColor(_selectedEffect),
+                  child: ColorFiltered(
+                    colorFilter: _filterColor(provider.currentFilter),
+                    child: AndroidView(
+                      key: _cameraPreviewKey,
+                      viewType: 'snapshot_pro/camera_preview',
+                      onPlatformViewCreated: _onNativeCameraViewCreated,
+                      creationParamsCodec: const StandardMessageCodec(),
+                    ),
+                  ),
                 ),
               )
             else if (provider.isCameraInitialized && provider.cameraController != null)
@@ -647,7 +636,7 @@ class _CameraScreenState extends State<CameraScreen>
                 ),
               ),
 
-            if (!Platform.isAndroid && _selectedEffect == 'vignette')
+            if (_selectedEffect == 'vignette')
               Positioned.fill(
                 child: IgnorePointer(
                   child: DecoratedBox(
@@ -662,7 +651,7 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                 ),
               ),
-            if (!Platform.isAndroid && _selectedEffect == 'glow')
+            if (_selectedEffect == 'glow')
               Positioned.fill(
                 child: IgnorePointer(
                   child: DecoratedBox(
@@ -677,7 +666,7 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                 ),
               ),
-            if (!Platform.isAndroid && _selectedEffect == 'grain')
+            if (_selectedEffect == 'grain')
               const Positioned.fill(
                 child: IgnorePointer(child: CustomPaint(painter: _LiveGrainPainter())),
               ),
@@ -698,7 +687,7 @@ class _CameraScreenState extends State<CameraScreen>
               ),
 
 
-            if (!Platform.isAndroid && _selectedTemplate != null)
+            if (_selectedTemplate != null)
               Positioned.fill(
                 child: IgnorePointer(
                   child: Container(
@@ -714,7 +703,7 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                 ),
               ),
-            if (!Platform.isAndroid && _selectedSticker != null)
+            if (_selectedSticker != null)
               Positioned(
                 top: MediaQuery.sizeOf(context).height * .28,
                 left: 0, right: 0,
