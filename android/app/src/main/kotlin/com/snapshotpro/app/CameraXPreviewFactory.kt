@@ -23,11 +23,7 @@ import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
-import androidx.media3.common.Effect
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.Brightness
-import androidx.media3.effect.Contrast
-import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.CanvasOverlay
 import androidx.media3.effect.OverlayEffect as Media3OverlayEffect
 import androidx.camera.media3.effect.Media3Effect
@@ -95,6 +91,7 @@ private data class TrackedFace(
 private class FaceStickerOverlay : CanvasOverlay(true) {
     @Volatile private var trackedFace: TrackedFace? = null
     @Volatile private var sticker: String? = null
+    @Volatile private var filterId: String = "original"
     private val overlayLock = Any()
     private var staticOverlayBitmap: Bitmap? = null
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -106,6 +103,10 @@ private class FaceStickerOverlay : CanvasOverlay(true) {
 
     fun setSticker(value: String?) {
         sticker = value
+    }
+
+    fun setFilter(value: String) {
+        filterId = value
     }
 
     fun setTrackedFace(value: TrackedFace?) {
@@ -132,6 +133,20 @@ private class FaceStickerOverlay : CanvasOverlay(true) {
     }
 
     override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
+        // Filter selection is data-only: never rebuild the Media3 GL graph while
+        // the camera is streaming. A lightweight overlay keeps preview/recording live.
+        val tint = when (filterId) {
+            "warm", "vintage", "retro" -> Color.argb(24, 255, 166, 82)
+            "cool" -> Color.argb(22, 72, 150, 255)
+            "vivid", "ins_style" -> Color.argb(10, 255, 255, 255)
+            "dramatic" -> Color.argb(18, 0, 0, 0)
+            "soft", "natural" -> Color.argb(8, 255, 236, 218)
+            "bw" -> Color.argb(38, 128, 128, 128)
+            else -> Color.TRANSPARENT
+        }
+        if (tint != Color.TRANSPARENT) {
+            canvas.drawColor(tint, android.graphics.PorterDuff.Mode.SRC_ATOP)
+        }
         synchronized(overlayLock) {
             staticOverlayBitmap?.takeIf { !it.isRecycled }?.let { bitmap ->
                 canvas.drawBitmap(
@@ -226,9 +241,13 @@ internal object NativeCameraXBridge {
                 ) { error ->
                     Log.e(TAG, "Realtime effect pipeline failed", error)
                 }
+                val overlayEffect = Media3OverlayEffect(listOf(faceStickerOverlay))
+                // Install the graph once. Replacing Media3 effects during an active
+                // CameraX stream was the source of freezes/crashes on affected GPUs.
+                effect.setEffects(listOf(overlayEffect))
                 cameraController.setEffects(setOf(effect))
                 media3Effect = effect
-                media3OverlayEffect = Media3OverlayEffect(listOf(faceStickerOverlay))
+                media3OverlayEffect = overlayEffect
                 controller = cameraController
                 view.controller = cameraController
                 cameraController.bindToLifecycle(owner as LifecycleOwner)
@@ -274,19 +293,9 @@ internal object NativeCameraXBridge {
     }
 
     private fun applyFilter(filterId: String) {
-        val effect = media3Effect ?: return
-        val effects: List<Effect> = when (filterId) {
-            "bw" -> listOf(RgbFilter.createGrayscaleFilter())
-            "warm", "vintage", "retro" -> listOf(Brightness(0.06f), Contrast(0.08f))
-            "cool" -> listOf(Brightness(-0.025f), Contrast(0.05f))
-            "vivid", "ins_style" -> listOf(Contrast(0.22f))
-            "dramatic" -> listOf(Brightness(-0.04f), Contrast(0.30f))
-            "soft", "natural" -> listOf(Contrast(-0.12f))
-            else -> emptyList()
-        }
-        val combined = effects.toMutableList()
-        media3OverlayEffect?.let(combined::add)
-        effect.setEffects(combined)
+        // Keep the installed GPU graph stable. Selection only updates volatile
+        // overlay state, so no CameraX reconfiguration or GL resource churn occurs.
+        faceStickerOverlay.setFilter(filterId)
     }
 
     private fun setOverlay(call: MethodCall, result: MethodChannel.Result) {
