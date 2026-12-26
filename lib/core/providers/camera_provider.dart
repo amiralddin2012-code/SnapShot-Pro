@@ -163,8 +163,13 @@ class CameraProvider extends ChangeNotifier {
     if (_isRecording) return;
     if (Platform.isAndroid) {
       if (_isInitializing || !_isCameraInitialized) return;
-      final next = _currentDirection == CameraLensDirection.front
+      final previous = _currentDirection;
+      final next = previous == CameraLensDirection.front
           ? CameraLensDirection.back : CameraLensDirection.front;
+      _isInitializing = true;
+      _isCameraInitialized = false;
+      _cameraError = null;
+      notifyListeners();
       try {
         await const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
           'setLens',
@@ -172,10 +177,14 @@ class CameraProvider extends ChangeNotifier {
         );
         _currentDirection = next;
         _flashMode = FlashMode.off;
-        notifyListeners();
+        _isCameraInitialized = true;
       } on PlatformException catch (error) {
-        _cameraError = error.message ?? 'تعذر تبديل الكاميرا.';
-        notifyListeners();
+        _currentDirection = previous;
+        _isCameraInitialized = false;
+        _cameraError = error.message ?? 'تعذر تبديل الكاميرا. أعد المحاولة.';
+      } finally {
+        _isInitializing = false;
+        if (!_disposed) notifyListeners();
       }
       return;
     }
@@ -270,13 +279,10 @@ class CameraProvider extends ChangeNotifier {
   }
 
   void setFilter(String filter) {
+    if (_currentFilter == filter) return;
+    // Android preview filters are composed by Flutter above the CameraX view.
+    // Avoid sending filter taps into a native GL graph while the camera is open.
     _currentFilter = filter;
-    if (Platform.isAndroid) {
-      const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
-        'setFilter',
-        {'filterId': filter},
-      ).catchError((_) => false);
-    }
     notifyListeners();
   }
 
