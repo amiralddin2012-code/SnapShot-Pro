@@ -3,7 +3,9 @@ import 'package:snapshot_pro/core/utils/sound_manager.dart';
 import 'package:snapshot_pro/l10n/app_localizations.dart';
 
 class BottomControlBar extends StatelessWidget {
-  final VoidCallback onCapture;
+  final VoidCallback onCaptureDown;
+  final VoidCallback onCaptureUp;
+  final VoidCallback onCaptureCancel;
   final VoidCallback onToggleCamera;
   final VoidCallback? onOpenGallery;
   final VoidCallback? onOpenFilters;
@@ -21,7 +23,9 @@ class BottomControlBar extends StatelessWidget {
 
   const BottomControlBar({
     super.key,
-    required this.onCapture,
+    required this.onCaptureDown,
+    required this.onCaptureUp,
+    required this.onCaptureCancel,
     required this.onToggleCamera,
     this.onOpenGallery,
     this.onOpenFilters,
@@ -57,7 +61,7 @@ class BottomControlBar extends StatelessWidget {
                 onOpenGallery?.call();
               },
             ),
-            _CaptureButton(onCapture: onCapture, isRecording: isRecording,
+            _CaptureButton(onCaptureDown: onCaptureDown, onCaptureUp: onCaptureUp, onCaptureCancel: onCaptureCancel, isRecording: isRecording,
               recordingSeconds: recordingSeconds, recordingBlink: recordingBlink),
             _CircleIconButton(
               icon: Icons.flip_camera_ios_outlined,
@@ -107,13 +111,17 @@ class _CircleIconButton extends StatelessWidget {
 }
 
 class _CaptureButton extends StatelessWidget {
-  final VoidCallback onCapture;
+  final VoidCallback onCaptureDown;
+  final VoidCallback onCaptureUp;
+  final VoidCallback onCaptureCancel;
   final bool isRecording;
   final int recordingSeconds;
   final bool recordingBlink;
 
   const _CaptureButton({
-    required this.onCapture,
+    required this.onCaptureDown,
+    required this.onCaptureUp,
+    required this.onCaptureCancel,
     required this.isRecording,
     required this.recordingSeconds,
     required this.recordingBlink,
@@ -121,8 +129,11 @@ class _CaptureButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onCapture,
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => onCaptureDown(),
+      onPointerUp: (_) => onCaptureUp(),
+      onPointerCancel: (_) => onCaptureCancel(),
       child: SizedBox(
         width: 86,
         height: 86,
