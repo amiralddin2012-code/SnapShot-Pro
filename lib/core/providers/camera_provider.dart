@@ -185,7 +185,21 @@ class CameraProvider extends ChangeNotifier {
   }
 
   Future<void> focusOnPoint(Offset normalizedPoint) async {
-    if (Platform.isAndroid) return;
+    if (Platform.isAndroid) {
+      try {
+        await const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
+          'focus',
+          {
+            'x': normalizedPoint.dx.clamp(0.0, 1.0).toDouble(),
+            'y': normalizedPoint.dy.clamp(0.0, 1.0).toDouble(),
+          },
+        );
+      } on PlatformException catch (error) {
+        _cameraError = error.message ?? 'تعذر ضبط التركيز.';
+        notifyListeners();
+      }
+      return;
+    }
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
     final point = Offset(normalizedPoint.dx.clamp(0.0, 1.0).toDouble(), normalizedPoint.dy.clamp(0.0, 1.0));
