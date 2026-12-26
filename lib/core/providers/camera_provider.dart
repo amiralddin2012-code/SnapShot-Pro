@@ -160,6 +160,7 @@ class CameraProvider extends ChangeNotifier {
   }
 
   Future<void> toggleCamera() async {
+    if (_isRecording) return;
     if (Platform.isAndroid) {
       if (_isInitializing || !_isCameraInitialized) return;
       final next = _currentDirection == CameraLensDirection.front
