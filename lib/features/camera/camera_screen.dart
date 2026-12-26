@@ -61,9 +61,6 @@ class _CameraScreenState extends State<CameraScreen>
     if (!mounted) return;
     final provider = context.read<CameraProvider>();
     await provider.initializeCamera(provider.currentDirection, force: force);
-    if (mounted && Platform.isAndroid && provider.isCameraInitialized) {
-      await _syncNativeOverlay();
-    }
   }
 
   @override
