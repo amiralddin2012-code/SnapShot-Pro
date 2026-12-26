@@ -532,35 +532,6 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
-  Widget _quickMenuItem({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: const [BoxShadow(
-            color: Color(0x99000000), blurRadius: 7, spreadRadius: 0.5,
-            offset: Offset(0, 2))],
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, color: const Color(0xFFFFFC00), size: 21),
-          const SizedBox(width: 12),
-          Text(label, style: const TextStyle(
-            color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600,
-            shadows: [Shadow(color: Colors.black, blurRadius: 7)])),
-        ]),
-      ),
-    );
-  }
-
   void _openQuickMenu() {
     _menuAutoCloseTimer?.cancel();
     setState(() => _quickMenuOpen = true);
