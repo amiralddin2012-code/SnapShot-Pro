@@ -26,7 +26,7 @@ class MainActivity: FlutterActivity() {
                     result.success(Build.VERSION.SDK_INT)
                     return@setMethodCallHandler
                 }
-                if (call.method != "saveImage") {
+                if (call.method != "saveImage" && call.method != "saveVideo") {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
@@ -42,19 +42,31 @@ class MainActivity: FlutterActivity() {
                         return@setMethodCallHandler
                     }
                     val resolver = applicationContext.contentResolver
+                    val isVideo = call.method == "saveVideo"
+                    val extension = if (isVideo) "mp4" else "jpg"
+                    val mimeType = if (isVideo) "video/mp4" else "image/jpeg"
+                    val mediaDirectory = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
+                    val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    val displayName = "SnapShot_${System.currentTimeMillis()}.$extension"
                     val values = ContentValues().apply {
-                        put(MediaStore.Images.Media.DISPLAY_NAME, "SnapShot_${System.currentTimeMillis()}.jpg")
-                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/SnapShot Pro")
-                            put(MediaStore.Images.Media.IS_PENDING, 1)
+                            put(MediaStore.MediaColumns.RELATIVE_PATH, "$mediaDirectory/SnapShot Pro")
+                            put(MediaStore.MediaColumns.IS_PENDING, 1)
                         } else {
                             @Suppress("DEPRECATION")
-                            put(MediaStore.Images.Media.DATA, File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "SnapShot_${System.currentTimeMillis()}.jpg").absolutePath)
+                            val legacyDirectory = File(
+                                Environment.getExternalStoragePublicDirectory(mediaDirectory),
+                                "SnapShot Pro"
+                            ).apply { mkdirs() }
+                            @Suppress("DEPRECATION")
+                            put(MediaStore.MediaColumns.DATA, File(legacyDirectory, displayName).absolutePath)
                         }
                     }
-                    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                        ?: throw IllegalStateException("MediaStore could not create image")
+                    val uri = resolver.insert(collection, values)
+                        ?: throw IllegalStateException("MediaStore could not create media item")
                     try {
                         resolver.openOutputStream(uri, "w")!!.use { output ->
                             FileInputStream(source).use { input -> input.copyTo(output) }
