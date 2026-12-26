@@ -39,7 +39,7 @@ class FilterCatalog {
     FilterItem(id: 'dramatic', name: 'Dramatic', 
       previewColor: Color(0xFF424242), icon: Icons.contrast),
     FilterItem(id: 'retro', name: 'Retro', 
-      previewColor: Color(0xFF8D6E63), icon: Icons.vintage),
+      previewColor: Color(0xFF8D6E63), icon: Icons.history),
     FilterItem(id: 'ins_style', name: 'Ins Style', 
       previewColor: Color(0xFFE1BEE7), icon: Icons.camera_alt),
   ];
@@ -145,7 +145,7 @@ class _FilterChip extends StatelessWidget {
             Icon(filter.icon, color: Colors.white, size: 22),
             const SizedBox(height: 4),
             Text(
-              filter.name,
+              _localizedFilterName(context, filter),
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 9,
@@ -159,4 +159,23 @@ class _FilterChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String _localizedFilterName(BuildContext context, FilterItem filter) {
+  final l10n = AppLocalizations.of(context);
+  if (l10n.locale.languageCode != 'ar') return filter.name;
+  const arabicNames = <String, String>{
+    'original': 'الأصلي',
+    'natural': 'طبيعي',
+    'vintage': 'كلاسيكي',
+    'bw': 'أبيض وأسود',
+    'warm': 'دافئ',
+    'cool': 'بارد',
+    'vivid': 'حيوي',
+    'soft': 'ناعم',
+    'dramatic': 'درامي',
+    'retro': 'ريترو',
+    'ins_style': 'إنستغرام',
+  };
+  return arabicNames[filter.id] ?? filter.name;
 }

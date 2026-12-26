@@ -9,7 +9,15 @@ class BottomControlBar extends StatelessWidget {
   final VoidCallback? onOpenFilters;
   final VoidCallback? onOpenBeauty;
   final VoidCallback? onOpenStickers;
+  final VoidCallback? onOpenTemplates;
+  final VoidCallback? onOpenEffects;
   final bool isRecording;
+  final int recordingSeconds;
+  final bool recordingBlink;
+  final bool videoMode;
+  final bool audioEnabled;
+  final ValueChanged<bool>? onVideoModeChanged;
+  final VoidCallback? onToggleAudio;
 
   const BottomControlBar({
     super.key,
@@ -19,133 +27,48 @@ class BottomControlBar extends StatelessWidget {
     this.onOpenFilters,
     this.onOpenBeauty,
     this.onOpenStickers,
+    this.onOpenTemplates,
+    this.onOpenEffects,
     this.isRecording = false,
+    this.recordingSeconds = 0,
+    this.recordingBlink = true,
+    this.videoMode = false,
+    this.audioEnabled = false,
+    this.onVideoModeChanged,
+    this.onToggleAudio,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-
-    return Container(
-      padding: const EdgeInsets.only(bottom: 20, top: 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [
-            Colors.black.withOpacity(0.85),
-            Colors.transparent,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(26, 10, 26, 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _CircleIconButton(
+              icon: Icons.photo_library_outlined,
+              tooltip: l10n.gallery,
+              onTap: () {
+                SoundManager.playClickSound();
+                onOpenGallery?.call();
+              },
+            ),
+            _CaptureButton(onCapture: onCapture, isRecording: isRecording,
+              recordingSeconds: recordingSeconds, recordingBlink: recordingBlink),
+            _CircleIconButton(
+              icon: Icons.flip_camera_ios_outlined,
+              tooltip: l10n.switchCamera,
+              onTap: () {
+                SoundManager.playClickSound();
+                onToggleCamera();
+              },
+            ),
           ],
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _ToolButton(
-                  icon: Icons.face_retouching_natural,
-                  label: l10n.reshape,
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenBeauty?.call();
-                  },
-                ),
-                _ToolButton(
-                  icon: Icons.tune,
-                  label: l10n.filters,
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenFilters?.call();
-                  },
-                ),
-                const SizedBox(width: 70),
-                _ToolButton(
-                  icon: Icons.auto_awesome,
-                  label: l10n.makeup,
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenBeauty?.call();
-                  },
-                ),
-                _ToolButton(
-                  icon: Icons.emoji_emotions_outlined,
-                  label: l10n.stickers,
-                  onTap: () {
-                    SoundManager.playClickSound();
-                    onOpenStickers?.call();
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _CircleIconButton(
-                icon: Icons.photo_library_outlined,
-                tooltip: l10n.gallery,
-                onTap: () {
-                  SoundManager.playClickSound();
-                  onOpenGallery?.call();
-                },
-              ),
-              _CaptureButton(
-                onCapture: onCapture,
-                isRecording: isRecording,
-              ),
-              _CircleIconButton(
-                icon: Icons.flip_camera_ios_outlined,
-                tooltip: l10n.switchCamera,
-                onTap: () {
-                  SoundManager.playClickSound();
-                  onToggleCamera();
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ToolButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ToolButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 26),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              fontFamily: 'Cairo',
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
       ),
     );
   }
@@ -166,17 +89,17 @@ class _CircleIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15),
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white30, width: 1),
+      child: Material(
+        color: Colors.black.withOpacity(.34),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Icon(icon, color: Colors.white, size: 25),
           ),
-          child: Icon(icon, color: Colors.white, size: 24),
         ),
       ),
     );
@@ -186,36 +109,82 @@ class _CircleIconButton extends StatelessWidget {
 class _CaptureButton extends StatelessWidget {
   final VoidCallback onCapture;
   final bool isRecording;
+  final int recordingSeconds;
+  final bool recordingBlink;
 
   const _CaptureButton({
     required this.onCapture,
     required this.isRecording,
+    required this.recordingSeconds,
+    required this.recordingBlink,
   });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onCapture,
-      child: Container(
-        width: 78,
-        height: 78,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isRecording ? Colors.red : Colors.white,
-            width: 4,
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(5),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            decoration: BoxDecoration(
-              shape: isRecording ? BoxShape.rectangle : BoxShape.circle,
-              borderRadius: BorderRadius.circular(isRecording ? 14 : 0),
-              color: isRecording ? Colors.red : Colors.white,
+      child: SizedBox(
+        width: 86,
+        height: 86,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ClipOval(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+              const ColoredBox(color: Color(0xFFFFFC00)),
+              Image.asset(
+                'assets/images/shutter_cat.webp',
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.camera_alt,
+                  color: Colors.black,
+                  size: 38,
+                ),
+              ),
+                  if (isRecording)
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: Padding(
+                        padding: const EdgeInsets.all(7),
+                        child: AnimatedOpacity(
+                          opacity: recordingBlink ? 1 : .12,
+                          duration: const Duration(milliseconds: 180),
+                          child: Container(
+                            width: 13,
+                            height: 13,
+                            decoration: const BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                              border: Border.fromBorderSide(
+                                BorderSide(color: Colors.white, width: 1),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
+            if (isRecording)
+              Positioned(
+                top: -25,
+                left: -12,
+                right: -12,
+                child: Text(
+                  '${(recordingSeconds ~/ 60).toString().padLeft(2, '0')}:${(recordingSeconds % 60).toString().padLeft(2, '0')}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

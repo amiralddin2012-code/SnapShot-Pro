@@ -17,7 +17,8 @@
     <application
         android:label="SnapShot Pro"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/snapshot_launcher_cat"
+        android:roundIcon="@drawable/snapshot_launcher_cat"
         android:enableOnBackInvokedCallback="true">
         
         <activity
