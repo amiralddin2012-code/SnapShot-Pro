@@ -16,10 +16,6 @@ class BottomControlBar extends StatelessWidget {
   final bool isRecording;
   final int recordingSeconds;
   final bool recordingBlink;
-  final bool videoMode;
-  final bool audioEnabled;
-  final ValueChanged<bool>? onVideoModeChanged;
-  final VoidCallback? onToggleAudio;
 
   const BottomControlBar({
     super.key,
@@ -36,10 +32,6 @@ class BottomControlBar extends StatelessWidget {
     this.isRecording = false,
     this.recordingSeconds = 0,
     this.recordingBlink = true,
-    this.videoMode = false,
-    this.audioEnabled = false,
-    this.onVideoModeChanged,
-    this.onToggleAudio,
   });
 
   @override
