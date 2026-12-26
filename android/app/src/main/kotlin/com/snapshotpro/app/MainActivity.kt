@@ -27,14 +27,26 @@ class MainActivity: FlutterActivity() {
                     result.success(Build.VERSION.SDK_INT)
                     return@setMethodCallHandler
                 }
+                if (call.method == "openShare") {
+                    try {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "SnapShot Pro")
+                        }
+                        startActivity(Intent.createChooser(intent, "Share SnapShot Pro"))
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error("SHARE_UNAVAILABLE", error.message ?: "No sharing app is available", null)
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method == "openGallery") {
                     try {
-                        // ACTION_VIEW on the collection URI is not a valid gallery
-                        // launch target on many Android 10-15 devices. ACTION_PICK
-                        // asks the installed media/gallery app to open its image picker.
-                        val intent = Intent(Intent.ACTION_PICK).apply {
+                        // ACTION_GET_CONTENT opens the system photo picker/file picker,
+                        // not the Android Sharesheet.
+                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
                             type = "image/*"
-                            data = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                            addCategory(Intent.CATEGORY_OPENABLE)
                         }
                         startActivity(Intent.createChooser(intent, "Choose a photo"))
                         result.success(true)
