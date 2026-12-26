@@ -199,7 +199,7 @@ class ImageEffectEngine {
         for (var yy = 0; yy < holeHeight; yy++) {
           for (var xx = 0; xx < holeWidth; xx++) {
             image.setPixelRgb(x + xx, thickness + yy, 24, 24, 24);
-            image.setPixelRgb(x + xx, image.height - thickness + yy, 24, 24, 24);
+            image.setPixelRgb(x + xx, image.height - thickness - holeHeight + yy, 24, 24, 24);
           }
         }
       }
