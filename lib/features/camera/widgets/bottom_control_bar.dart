@@ -14,7 +14,7 @@ class BottomControlBar extends StatelessWidget {
   final bool isRecording;
   final bool videoMode;
   final bool audioEnabled;
-  final VoidCallback? onToggleVideoMode;
+  final ValueChanged<bool>? onVideoModeChanged;
   final VoidCallback? onToggleAudio;
 
   const BottomControlBar({
@@ -30,7 +30,7 @@ class BottomControlBar extends StatelessWidget {
     this.isRecording = false,
     this.videoMode = false,
     this.audioEnabled = false,
-    this.onToggleVideoMode,
+    this.onVideoModeChanged,
     this.onToggleAudio,
   });
 
@@ -112,14 +112,14 @@ class BottomControlBar extends StatelessWidget {
                 label: AppLocalizations.of(context).locale.languageCode == 'ar'
                     ? 'صورة' : 'Photo',
                 selected: !videoMode,
-                onTap: isRecording ? null : onToggleVideoMode,
+                onTap: isRecording ? null : () => onVideoModeChanged?.call(false),
               ),
               const SizedBox(width: 10),
               _ModePill(
                 label: AppLocalizations.of(context).locale.languageCode == 'ar'
                     ? 'فيديو' : 'Video',
                 selected: videoMode,
-                onTap: isRecording ? null : onToggleVideoMode,
+                onTap: isRecording ? null : () => onVideoModeChanged?.call(true),
               ),
               const SizedBox(width: 18),
               _CircleIconButton(
