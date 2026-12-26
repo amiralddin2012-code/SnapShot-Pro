@@ -70,11 +70,10 @@ private class CameraXPreviewPlatformView(
 }
 
 /**
- * Stable CameraX bridge. No Media3/GL effects or ML image-analysis stream is
- * attached to the preview: those pipelines caused device-specific black frames,
- * freezes and camera reopen failures when changing overlays or lenses.
- * Preview decorations are composited by Flutter; still photos are processed
- * by ImageEffectEngine after capture.
+ * CameraX bridge with a bounded ML Kit image-analysis stream for face tracking.
+ * Color-matrix looks are applied to the COMPATIBLE TextureView preview layer;
+ * geometric decorations and advanced effects are composed by Flutter.
+ * Still-photo finishing is handled by ImageEffectEngine after capture.
  */
 internal object NativeCameraXBridge {
     private const val TAG = "SnapShotCameraX"
