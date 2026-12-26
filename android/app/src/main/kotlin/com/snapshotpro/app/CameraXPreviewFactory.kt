@@ -205,6 +205,12 @@ internal object NativeCameraXBridge {
     }
 
     private fun setOverlay(call: MethodCall, result: MethodChannel.Result) {
+        // Do not replace/release a TextureOverlay while the recorder may still
+        // be consuming frames from the active Media3 effect graph.
+        if (recording != null) {
+            result.error("OVERLAY_BUSY", "Stop recording before changing frames, stickers or effects.", null)
+            return
+        }
         currentTemplate = call.argument<String>("templateId")?.takeIf { it != "none" }
         currentSticker = call.argument<String>("stickerId")?.takeIf { it != "none" }
         currentCreativeEffect = call.argument<String>("effectId")?.takeIf { it != "none" }
@@ -515,7 +521,19 @@ internal object NativeCameraXBridge {
         if (future == null) {
             result.error("CAMERA_NOT_READY", "Camera is not ready.", null)
         } else {
-            future.addListener({ result.success(true) }, ContextCompat.getMainExecutor(activity!!))
+            val owner = activity
+            if (owner == null) {
+                result.error("CAMERA_NOT_READY", "Camera activity is not available.", null)
+                return
+            }
+            future.addListener({
+                try {
+                    future.get()
+                    result.success(true)
+                } catch (error: Exception) {
+                    result.error("ZOOM_FAILED", error.cause?.message ?: error.message, null)
+                }
+            }, ContextCompat.getMainExecutor(owner))
         }
     }
 
