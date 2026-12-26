@@ -102,6 +102,7 @@ internal object NativeCameraXBridge {
     private var recording: androidx.camera.video.Recording? = null
     private var pendingStopResult: MethodChannel.Result? = null
     private var channelInstalled = false
+    @Volatile private var lastFocusRequestAt = 0L
 
     fun attach(owner: Activity, view: PreviewView) {
         activity = owner
@@ -525,6 +526,15 @@ internal object NativeCameraXBridge {
             result.error("CAMERA_NOT_READY", "Camera preview is not ready for focus.", null)
             return
         }
+        // Ignore rapid repeated taps. CameraX cancels the previous metering
+        // future when a new startFocusAndMetering request arrives; cancellation
+        // is expected behavior, not a fatal camera error.
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastFocusRequestAt < 300L) {
+            result.success(false)
+            return
+        }
+        lastFocusRequestAt = now
         val x = (call.argument<Double>("x") ?: 0.5).toFloat().coerceIn(0f, 1f)
         val y = (call.argument<Double>("y") ?: 0.5).toFloat().coerceIn(0f, 1f)
         try {
@@ -541,11 +551,19 @@ internal object NativeCameraXBridge {
                     future.get()
                     result.success(true)
                 } catch (error: Exception) {
-                    result.error("FOCUS_FAILED", error.message, null)
+                    val root = error.cause ?: error
+                    if (root.javaClass.simpleName.contains("CameraControlOperationCanceled") ||
+                        root is java.util.concurrent.CancellationException) {
+                        result.success(false)
+                    } else {
+                        Log.w(TAG, "Focus request failed without stopping camera preview", error)
+                        result.success(false)
+                    }
                 }
             }, ContextCompat.getMainExecutor(owner))
         } catch (error: Exception) {
-            result.error("FOCUS_FAILED", error.message, null)
+            Log.w(TAG, "Focus request was rejected; keeping camera preview alive", error)
+            result.success(false)
         }
     }
 
