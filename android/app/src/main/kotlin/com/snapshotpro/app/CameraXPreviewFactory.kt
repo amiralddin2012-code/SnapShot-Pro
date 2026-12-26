@@ -16,6 +16,7 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMessageCodec
@@ -23,6 +24,14 @@ import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetector
+import com.google.mlkit.vision.face.FaceDetectorOptions
 
 class CameraXPreviewFactory(
     private val activity: Activity,
@@ -67,6 +76,21 @@ private class CameraXPreviewPlatformView(
 internal object NativeCameraXBridge {
     private const val TAG = "SnapShotCameraX"
     private const val CHANNEL = "snapshot_pro/camera"
+    private const val FACE_CHANNEL = "snapshot_pro/faces"
+    private val analysisExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val faceDetector: FaceDetector by lazy {
+        FaceDetection.getClient(
+            FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
+                .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_NONE)
+                .enableTracking()
+                .build()
+        )
+    }
+    @Volatile private var faceEventSink: EventChannel.EventSink? = null
+    @Volatile private var lastFaceEventAt = 0L
 
     private var activity: Activity? = null
     private var previewView: PreviewView? = null
@@ -85,6 +109,15 @@ internal object NativeCameraXBridge {
     fun installChannel(messenger: BinaryMessenger) {
         if (channelInstalled) return
         channelInstalled = true
+        EventChannel(messenger, FACE_CHANNEL).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                faceEventSink = events
+            }
+
+            override fun onCancel(arguments: Any?) {
+                faceEventSink = null
+            }
+        })
         MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "initialize" -> initialize(call, result)
@@ -141,8 +174,53 @@ internal object NativeCameraXBridge {
             )
         )
         nextController.setEnabledUseCases(
-            androidx.camera.view.CameraController.IMAGE_CAPTURE
+            androidx.camera.view.CameraController.IMAGE_CAPTURE or
+                androidx.camera.view.CameraController.IMAGE_ANALYSIS
         )
+        nextController.setImageAnalysisAnalyzer(analysisExecutor) { imageProxy ->
+            val mediaImage = imageProxy.image
+            if (mediaImage == null) {
+                imageProxy.close()
+            } else {
+                val rotation = imageProxy.imageInfo.rotationDegrees
+                try {
+                    val input = InputImage.fromMediaImage(mediaImage, rotation)
+                    faceDetector.process(input)
+                        .addOnSuccessListener(analysisExecutor) { faces ->
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastFaceEventAt >= 50L) {
+                                lastFaceEventAt = now
+                                val uprightWidth = if (rotation == 90 || rotation == 270) imageProxy.height else imageProxy.width
+                                val uprightHeight = if (rotation == 90 || rotation == 270) imageProxy.width else imageProxy.height
+                                val payload = mapOf(
+                                    "imageWidth" to uprightWidth,
+                                    "imageHeight" to uprightHeight,
+                                    "faces" to faces.map { face ->
+                                        val bounds = face.boundingBox
+                                        mapOf(
+                                            "left" to bounds.left.toDouble(),
+                                            "top" to bounds.top.toDouble(),
+                                            "right" to bounds.right.toDouble(),
+                                            "bottom" to bounds.bottom.toDouble(),
+                                            "yaw" to face.headEulerAngleY.toDouble(),
+                                            "roll" to face.headEulerAngleZ.toDouble(),
+                                            "trackingId" to (face.trackingId ?: -1)
+                                        )
+                                    }
+                                )
+                                mainHandler.post { faceEventSink?.success(payload) }
+                            }
+                        }
+                        .addOnFailureListener(analysisExecutor) { error ->
+                            Log.w(TAG, "Face analysis frame failed", error)
+                        }
+                        .addOnCompleteListener(analysisExecutor) { imageProxy.close() }
+                } catch (error: Exception) {
+                    imageProxy.close()
+                    Log.w(TAG, "Could not create ML Kit input frame", error)
+                }
+            }
+        }
         nextController.cameraSelector = selector(direction)
 
         try {
@@ -244,7 +322,8 @@ internal object NativeCameraXBridge {
         }
         try {
             cameraController.setEnabledUseCases(
-                androidx.camera.view.CameraController.VIDEO_CAPTURE
+                androidx.camera.view.CameraController.VIDEO_CAPTURE or
+                    androidx.camera.view.CameraController.IMAGE_ANALYSIS
             )
             val directory = owner.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)
                 ?: owner.filesDir
@@ -261,7 +340,8 @@ internal object NativeCameraXBridge {
                     recording = null
                     try {
                         cameraController.setEnabledUseCases(
-                            androidx.camera.view.CameraController.IMAGE_CAPTURE
+                            androidx.camera.view.CameraController.IMAGE_CAPTURE or
+                                androidx.camera.view.CameraController.IMAGE_ANALYSIS
                         )
                     } catch (restoreError: Exception) {
                         Log.e(TAG, "Could not restore photo capture use case", restoreError)
@@ -284,7 +364,8 @@ internal object NativeCameraXBridge {
             recording = null
             try {
                 cameraController.setEnabledUseCases(
-                    androidx.camera.view.CameraController.IMAGE_CAPTURE
+                    androidx.camera.view.CameraController.IMAGE_CAPTURE or
+                        androidx.camera.view.CameraController.IMAGE_ANALYSIS
                 )
             } catch (restoreError: Exception) {
                 Log.e(TAG, "Could not restore photo capture after recording start failure", restoreError)
@@ -422,6 +503,7 @@ internal object NativeCameraXBridge {
         pendingStopResult?.error("CAMERA_RELEASED", "Camera was released.", null)
         pendingStopResult = null
         val old = controller
+        try { old?.clearImageAnalysisAnalyzer() } catch (_: Exception) {}
         controller = null
         try { old?.unbind() } catch (error: Exception) {
             Log.w(TAG, "Camera unbind failed during release", error)
