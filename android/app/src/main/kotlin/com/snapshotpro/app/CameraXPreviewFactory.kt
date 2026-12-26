@@ -127,6 +127,9 @@ internal object NativeCameraXBridge {
         controller = null
 
         val nextController = LifecycleCameraController(owner)
+        nextController.setImageCaptureMode(
+            androidx.camera.core.ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+        )
         nextController.setEnabledUseCases(
             androidx.camera.view.CameraController.IMAGE_CAPTURE
         )
