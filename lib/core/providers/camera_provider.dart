@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/material.dart';
 
 class CameraProvider extends ChangeNotifier {
@@ -30,6 +33,10 @@ class CameraProvider extends ChangeNotifier {
   CameraController? get cameraController => _cameraController;
 
   Future<void> initializeCamera(CameraLensDirection direction, {bool force = false}) async {
+    if (Platform.isAndroid) {
+      await _initializeNativeCamera(direction, force: force);
+      return;
+    }
     if (_isInitializing || _disposed) return;
     if (!force && _isCameraInitialized && _cameraController != null &&
         _currentDirection == direction && _cameraController!.value.isInitialized) return;
@@ -77,6 +84,36 @@ class CameraProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> _initializeNativeCamera(CameraLensDirection direction, {bool force = false}) async {
+    if (_isInitializing || _disposed) return;
+    if (!force && _isCameraInitialized && _currentDirection == direction) return;
+    _isInitializing = true;
+    _isCameraInitialized = false;
+    _cameraError = null;
+    notifyListeners();
+    try {
+      final permission = await Permission.camera.request();
+      if (!permission.isGranted) {
+        throw PlatformException(
+          code: 'CameraAccessDenied',
+          message: 'تم رفض إذن الكاميرا. اسمح للتطبيق باستخدام الكاميرا من إعدادات الهاتف.',
+        );
+      }
+      await const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
+        'initialize',
+        {'direction': direction == CameraLensDirection.front ? 'front' : 'back'},
+      );
+      _currentDirection = direction;
+      _isCameraInitialized = true;
+    } catch (error) {
+      _cameraError = _friendlyCameraError(error);
+      _isCameraInitialized = false;
+    } finally {
+      _isInitializing = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   String _friendlyCameraError(Object error) {
     if (error is CameraException) {
       switch (error.code) {
@@ -97,6 +134,17 @@ class CameraProvider extends ChangeNotifier {
   }
 
   Future<XFile?> takePicture() async {
+    if (Platform.isAndroid) {
+      try {
+        final path = await const MethodChannel('snapshot_pro/camera')
+            .invokeMethod<String>('takePicture');
+        return path == null ? null : XFile(path);
+      } on PlatformException catch (error) {
+        _cameraError = error.message ?? 'تعذر التقاط الصورة.';
+        notifyListeners();
+        return null;
+      }
+    }
     final controller = _cameraController;
     if (!_isCameraInitialized || controller == null ||
         !controller.value.isInitialized || controller.value.isTakingPicture) return null;
@@ -110,6 +158,24 @@ class CameraProvider extends ChangeNotifier {
   }
 
   Future<void> toggleCamera() async {
+    if (Platform.isAndroid) {
+      if (_isInitializing || !_isCameraInitialized) return;
+      final next = _currentDirection == CameraLensDirection.front
+          ? CameraLensDirection.back : CameraLensDirection.front;
+      try {
+        await const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
+          'setLens',
+          {'direction': next == CameraLensDirection.front ? 'front' : 'back'},
+        );
+        _currentDirection = next;
+        _flashMode = FlashMode.off;
+        notifyListeners();
+      } on PlatformException catch (error) {
+        _cameraError = error.message ?? 'تعذر تبديل الكاميرا.';
+        notifyListeners();
+      }
+      return;
+    }
     if (_isInitializing) return;
     final next = _currentDirection == CameraLensDirection.front
         ? CameraLensDirection.back : CameraLensDirection.front;
@@ -117,6 +183,7 @@ class CameraProvider extends ChangeNotifier {
   }
 
   Future<void> focusOnPoint(Offset normalizedPoint) async {
+    if (Platform.isAndroid) return;
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
     final point = Offset(normalizedPoint.dx.clamp(0.0, 1.0).toDouble(), normalizedPoint.dy.clamp(0.0, 1.0));
@@ -127,6 +194,31 @@ class CameraProvider extends ChangeNotifier {
   }
 
   Future<void> toggleFlash() async {
+    if (Platform.isAndroid) {
+      if (!_isCameraInitialized) return;
+      final next = switch (_flashMode) {
+        FlashMode.off => FlashMode.auto,
+        FlashMode.auto => FlashMode.always,
+        FlashMode.always => FlashMode.torch,
+        FlashMode.torch => FlashMode.off,
+      };
+      final mode = switch (next) {
+        FlashMode.off => 'off',
+        FlashMode.auto => 'auto',
+        FlashMode.always => 'always',
+        FlashMode.torch => 'torch',
+      };
+      try {
+        await const MethodChannel('snapshot_pro/camera')
+            .invokeMethod<bool>('setFlash', {'mode': mode});
+        _flashMode = next;
+        notifyListeners();
+      } on PlatformException catch (error) {
+        _cameraError = error.message ?? 'تعذر تغيير الفلاش.';
+        notifyListeners();
+      }
+      return;
+    }
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
     final next = switch (_flashMode) {
@@ -162,10 +254,17 @@ class CameraProvider extends ChangeNotifier {
 
   void setFilter(String filter) {
     _currentFilter = filter;
+    if (Platform.isAndroid) {
+      const MethodChannel('snapshot_pro/camera').invokeMethod<bool>(
+        'setFilter',
+        {'filterId': filter},
+      ).catchError((_) => false);
+    }
     notifyListeners();
   }
 
   Future<void> disposeCamera() async {
+    if (Platform.isAndroid) return; // CameraX is lifecycle-bound to the native preview view.
     final controller = _cameraController;
     _cameraController = null;
     _isCameraInitialized = false;
@@ -177,6 +276,9 @@ class CameraProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (Platform.isAndroid) {
+      const MethodChannel('snapshot_pro/camera').invokeMethod<void>('dispose').catchError((_) {});
+    }
     final controller = _cameraController;
     _cameraController = null;
     _isCameraInitialized = false;
