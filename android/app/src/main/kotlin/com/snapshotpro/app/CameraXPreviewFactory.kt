@@ -528,6 +528,11 @@ internal object NativeCameraXBridge {
         controller = null
         try { media3Effect?.close() } catch (_: Exception) {}
         media3Effect = null
+        try { bitmapOverlay?.release() } catch (_: Exception) {}
+        bitmapOverlay = null
+        overlayBitmap?.takeIf { !it.isRecycled }?.recycle()
+        overlayBitmap = null
+        media3OverlayEffect = null
         previewView?.controller = null
     }
 
