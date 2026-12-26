@@ -1039,17 +1039,18 @@ class _SelfieEdgeFlashPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final thickness = 10.0 + (level.clamp(1, 4) * 9.0);
+    final strength = level.clamp(1, 4).toDouble();
+    final thickness = 10.0 + (strength * 9.0);
     for (var i = 3; i >= 0; i--) {
       final inset = i * (thickness / 4);
       final rect = Rect.fromLTWH(inset, inset, size.width - inset * 2, size.height - inset * 2);
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = thickness / 2
-        ..color = Colors.white.withOpacity(.10 + (level.clamp(1, 4) * .045))
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, thickness * (1.1 + i * .35));
+        ..color = Colors.white.withOpacity(.10 + (strength * .045))
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, thickness * (1.1 + i.toDouble() * .35));
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(24 + inset)),
+        RRect.fromRectAndRadius(rect, Radius.circular(24.0 + inset)),
         paint,
       );
     }
