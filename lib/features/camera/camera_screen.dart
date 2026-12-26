@@ -37,6 +37,7 @@ class _CameraScreenState extends State<CameraScreen>
   late AnimationController _flashAnimation;
   Offset? _focusPoint;
   bool _showFocusIndicator = false;
+  DateTime? _lastFocusTapAt;
   Timer? _captureHoldTimer;
   bool _captureHoldTriggered = false;
   bool _capturePressWasRecording = false;
@@ -350,6 +351,12 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   void _onTapToFocus(TapDownDetails details) {
+    final now = DateTime.now();
+    if (_lastFocusTapAt != null &&
+        now.difference(_lastFocusTapAt!) < const Duration(milliseconds: 350)) {
+      return;
+    }
+    _lastFocusTapAt = now;
     final renderObject = _cameraPreviewKey.currentContext?.findRenderObject();
     final size = renderObject is RenderBox
         ? renderObject.size
@@ -359,6 +366,8 @@ class _CameraScreenState extends State<CameraScreen>
       _showFocusIndicator = true;
     });
     final provider = context.read<CameraProvider>();
+    // Focus is best-effort: a canceled metering request must never replace
+    // the live preview with a camera error screen.
     provider.focusOnPoint(Offset(
       (details.localPosition.dx / size.width).clamp(0.0, 1.0).toDouble(),
       (details.localPosition.dy / size.height).clamp(0.0, 1.0).toDouble(),
