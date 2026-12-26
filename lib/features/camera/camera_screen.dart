@@ -1410,29 +1410,6 @@ class _LiveGrainPainter extends CustomPainter {
   bool shouldRepaint(covariant _LiveGrainPainter oldDelegate) => false;
 }
 
-Color _androidFilterTint(String id) {
-  switch (id) {
-    case 'bw':
-      return const Color(0x66808080);
-    case 'warm':
-    case 'vintage':
-    case 'retro':
-      return const Color(0x4DFF9A45);
-    case 'cool':
-      return const Color(0x554A9DFF);
-    case 'vivid':
-    case 'ins_style':
-      return const Color(0x30FFFFFF);
-    case 'soft':
-    case 'natural':
-      return const Color(0x42FFF0D8);
-    case 'dramatic':
-      return const Color(0x55000000);
-    default:
-      return Colors.transparent;
-  }
-}
-
 ColorFilter _filterColor(String id) {
   switch (id) {
     case 'bw':
