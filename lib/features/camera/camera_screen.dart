@@ -797,7 +797,7 @@ class _CameraScreenState extends State<CameraScreen>
           builder: (context, constraints) {
             final viewWidth = constraints.maxWidth;
             final viewHeight = constraints.maxHeight;
-            // PreviewView uses FILL_CENTER, so match its center-crop transform.
+            // Match PreviewView's FILL_CENTER crop so the sticker follows the displayed face.
             final scaleX = viewWidth / frameWidth;
             final scaleY = viewHeight / frameHeight;
             final scale = scaleX > scaleY ? scaleX : scaleY;
@@ -806,9 +806,9 @@ class _CameraScreenState extends State<CameraScreen>
             final left = (face['left'] as num).toDouble();
             final top = (face['top'] as num).toDouble();
             final right = (face['right'] as num).toDouble();
-            final bottom = (face['bottom'] as num).toDouble();
+            final centerY = (face['top'] as num).toDouble();
             var centerX = ((left + right) / 2) * scale + cropX;
-            final faceTop = top * scale + cropY;
+            final faceTop = centerY * scale + cropY;
             final faceWidth = (right - left) * scale;
             final isFront = context.read<CameraProvider>().currentDirection == CameraLensDirection.front;
             if (isFront) centerX = viewWidth - centerX;
@@ -816,24 +816,29 @@ class _CameraScreenState extends State<CameraScreen>
             final roll = ((face['roll'] as num?)?.toDouble() ?? 0) * 0.01745329252;
             final yaw = ((face['yaw'] as num?)?.toDouble() ?? 0).clamp(-35.0, 35.0);
             final centerOffset = yaw * .45;
-            return Positioned(
-              left: centerX - stickerSize / 2 + centerOffset,
-              top: faceTop - stickerSize * .58,
-              width: stickerSize,
-              height: stickerSize,
-              child: Center(
-                child: Transform.rotate(
-                  angle: roll,
-                  child: Text(
-                    _selectedSticker!,
-                    style: TextStyle(
-                      fontSize: stickerSize * .82,
-                      height: 1,
-                      shadows: const [Shadow(color: Colors.black54, blurRadius: 10)],
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: centerX - stickerSize / 2 + centerOffset,
+                  top: faceTop - stickerSize * .58,
+                  width: stickerSize,
+                  height: stickerSize,
+                  child: Center(
+                    child: Transform.rotate(
+                      angle: roll,
+                      child: Text(
+                        _selectedSticker!,
+                        style: TextStyle(
+                          fontSize: stickerSize * .82,
+                          height: 1,
+                          shadows: const [Shadow(color: Colors.black54, blurRadius: 10)],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             );
           },
         ),
