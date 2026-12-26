@@ -13,6 +13,7 @@ import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import androidx.media3.common.Effect
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
@@ -25,7 +26,6 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.File
-import java.util.concurrent.Executor
 
 @OptIn(UnstableApi::class)
 class CameraXPreviewFactory(
@@ -168,7 +168,7 @@ internal object NativeCameraXBridge {
 
     private fun applyFilter(filterId: String) {
         val effect = media3Effect ?: return
-        val effects = when (filterId) {
+        val effects: List<Effect> = when (filterId) {
             "bw" -> listOf(RgbFilter.createGrayscaleFilter())
             "warm", "vintage", "retro" -> listOf(Brightness(0.06f), Contrast(0.08f))
             "cool" -> listOf(Brightness(-0.025f), Contrast(0.05f))
