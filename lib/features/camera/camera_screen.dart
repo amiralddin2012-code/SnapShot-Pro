@@ -317,6 +317,19 @@ class _CameraScreenState extends State<CameraScreen>
     }
     if (Platform.isAndroid) {
       try {
+        final sdk = await const MethodChannel('snapshot_pro/media')
+            .invokeMethod<int>('getSdkInt') ?? 0;
+        if (sdk > 0 && sdk < 29) {
+          final permission = await Permission.storage.request();
+          if (!permission.isGranted) {
+            throw PlatformException(
+              code: 'STORAGE_PERMISSION_DENIED',
+              message: isArabic
+                  ? 'يجب السماح بالوصول إلى مساحة التخزين لحفظ الفيديو.'
+                  : 'Storage permission is required to save this video.',
+            );
+          }
+        }
         await const MethodChannel('snapshot_pro/media').invokeMethod<String>(
           'saveVideo',
           <String, Object>{'path': video.path},
