@@ -25,6 +25,7 @@ class _CameraScreenState extends State<CameraScreen>
   late AnimationController _flashAnimation;
   Offset? _focusPoint;
   bool _showFocusIndicator = false;
+  bool _videoMode = false;
   String? _selectedTemplate;
   String? _selectedSticker;
   String? _selectedEffect;
@@ -269,6 +270,77 @@ class _CameraScreenState extends State<CameraScreen>
     });
   }
 
+  void _toggleVideoMode() {
+    if (context.read<CameraProvider>().isRecording) return;
+    setState(() => _videoMode = !_videoMode);
+  }
+
+  Future<void> _toggleRecordingAudio() async {
+    final provider = context.read<CameraProvider>();
+    final enabled = await provider.setAudioEnabled(!provider.audioEnabled);
+    if (!mounted) return;
+    if (!enabled) {
+      final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(isArabic
+            ? 'تعذر تفعيل الميكروفون؛ يمكنك متابعة التسجيل بلا صوت.'
+            : 'Microphone permission was not granted; silent recording remains available.'),
+      ));
+    }
+  }
+
+  Future<void> _capture() async {
+    if (!_videoMode) {
+      await _takePhoto();
+      return;
+    }
+    final provider = context.read<CameraProvider>();
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    if (!provider.isRecording) {
+      final started = await provider.startVideoRecording();
+      if (!mounted) return;
+      if (!started) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(provider.cameraError ??
+              (isArabic ? 'تعذر بدء تسجيل الفيديو' : 'Could not start video recording')),
+        ));
+      }
+      return;
+    }
+    final video = await provider.stopVideoRecording();
+    if (!mounted) return;
+    if (video == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(isArabic ? 'فشل حفظ تسجيل الفيديو' : 'Video recording failed'),
+      ));
+      return;
+    }
+    if (Platform.isAndroid) {
+      try {
+        await const MethodChannel('snapshot_pro/media').invokeMethod<String>(
+          'saveVideo',
+          <String, Object>{'path': video.path},
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(isArabic
+              ? 'تم حفظ الفيديو في معرض الصور'
+              : 'Video saved to Gallery'),
+        ));
+      } on PlatformException catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((isArabic ? 'اكتمل التسجيل لكن تعذر الحفظ في المعرض: ' : 'Video recorded, but Gallery save failed: ') +
+              (error.message ?? 'Unknown error')),
+        ));
+      }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text((isArabic ? 'تم حفظ الفيديو: ' : 'Video saved: ') + video.path),
+      ));
+    }
+  }
+
   Future<void> _takePhoto() async {
     final provider = context.read<CameraProvider>();
     if (!provider.isCameraInitialized || provider.isRecording) return;
@@ -480,9 +552,13 @@ class _CameraScreenState extends State<CameraScreen>
               left: 0,
               right: 0,
               child: BottomControlBar(
-                onCapture: _takePhoto,
+                onCapture: _capture,
                 onToggleCamera: () => provider.toggleCamera(),
                 isRecording: provider.isRecording,
+                videoMode: _videoMode,
+                audioEnabled: provider.audioEnabled,
+                onToggleVideoMode: _toggleVideoMode,
+                onToggleAudio: _toggleRecordingAudio,
                 onOpenBeauty: _showBeautySheet,
                 onOpenFilters: () => _showToolSheet('filters'),
                 onOpenTemplates: () => _showToolSheet('templates'),
