@@ -669,16 +669,16 @@ class _CameraScreenState extends State<CameraScreen>
         decoration: BoxDecoration(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          boxShadow: const [BoxShadow(
-            color: Color(0x99000000), blurRadius: 7, spreadRadius: 0.5,
-            offset: Offset(0, 2))],
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, color: const Color(0xFFFFFC00), size: 21),
           const SizedBox(width: 12),
           Flexible(child: Text(label, style: const TextStyle(
-            color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600,
-            shadows: [Shadow(color: Colors.black87, blurRadius: 2)],
+            color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700,
+            shadows: [
+              Shadow(color: Colors.black, blurRadius: 3, offset: Offset(0, 1)),
+              Shadow(color: Colors.black87, blurRadius: 6),
+            ],
           ))),
         ]),
       ),
