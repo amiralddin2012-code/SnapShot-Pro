@@ -42,13 +42,18 @@ class MainActivity: FlutterActivity() {
                 }
                 if (call.method == "openGallery") {
                     try {
-                        // ACTION_GET_CONTENT opens the system photo picker/file picker,
-                        // not the Android Sharesheet.
-                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                            type = "image/*"
-                            addCategory(Intent.CATEGORY_OPENABLE)
+                        // Prefer the native Android Photo Picker on Android 13+.
+                        // Older versions use ACTION_GET_CONTENT, which opens a picker
+                        // and never the Sharesheet.
+                        val intent = if (Build.VERSION.SDK_INT >= 33) {
+                            Intent(MediaStore.ACTION_PICK_IMAGES)
+                        } else {
+                            Intent(Intent.ACTION_GET_CONTENT).apply {
+                                type = "image/*"
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                            }
                         }
-                        startActivity(Intent.createChooser(intent, "Choose a photo"))
+                        startActivity(intent)
                         result.success(true)
                     } catch (error: Exception) {
                         result.error("GALLERY_UNAVAILABLE", error.message ?: "No gallery app is available", null)
