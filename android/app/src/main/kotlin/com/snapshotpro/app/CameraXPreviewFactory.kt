@@ -9,6 +9,8 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.camera.view.video.AudioConfig
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
@@ -90,6 +92,7 @@ internal object NativeCameraXBridge {
                 "startRecording" -> startRecording(call, result)
                 "stopRecording" -> stopRecording(result)
                 "setFlash" -> setFlash(call, result)
+                "setVideoQuality" -> setVideoQuality(call, result)
                 "setZoom" -> setZoom(call, result)
                 "focus" -> focus(call, result)
                 "dispose" -> {
@@ -289,6 +292,29 @@ internal object NativeCameraXBridge {
         }
         pendingStopResult = result
         active.stop()
+    }
+
+    private fun setVideoQuality(call: MethodCall, result: MethodChannel.Result) {
+        val cameraController = controller
+        if (cameraController == null) {
+            result.error("CAMERA_NOT_READY", "Camera is not ready.", null)
+            return
+        }
+        if (recording != null) {
+            result.error("CAMERA_BUSY", "Stop recording before changing video quality.", null)
+            return
+        }
+        try {
+            val quality = when (call.argument<String>("quality") ?: "HD") {
+                "SD" -> Quality.SD
+                "FHD" -> Quality.FHD
+                else -> Quality.HD
+            }
+            cameraController.setVideoCaptureQualitySelector(QualitySelector.from(quality))
+            result.success(true)
+        } catch (error: Exception) {
+            result.error("VIDEO_QUALITY_FAILED", error.message ?: "Could not set video quality.", null)
+        }
     }
 
     private fun setFlash(call: MethodCall, result: MethodChannel.Result) {
