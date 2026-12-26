@@ -10,7 +10,6 @@ import 'package:snapshot_pro/core/providers/camera_provider.dart';
 import 'package:snapshot_pro/core/providers/app_provider.dart';
 import 'package:snapshot_pro/core/utils/sound_manager.dart';
 import 'package:snapshot_pro/features/camera/widgets/bottom_control_bar.dart';
-import 'package:snapshot_pro/features/camera/widgets/filter_carousel.dart';
 import 'package:snapshot_pro/l10n/app_localizations.dart';
 
 Future<String> _processPhotoInBackground(Map<String, Object?> args) {
@@ -581,7 +580,6 @@ class _CameraScreenState extends State<CameraScreen>
                 curve: Curves.easeOutCubic,
                 width: _quickMenuOpen ? 226 : 0,
                 height: _quickMenuOpen ? 430 : 0,
-                clipBehavior: Clip.hardEdge,
                 decoration: const BoxDecoration(color: Colors.transparent),
                 child: _quickMenuOpen
                     ? SingleChildScrollView(
