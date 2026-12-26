@@ -228,6 +228,7 @@ internal object NativeCameraXBridge {
                 }
                 cameraController.setEffects(setOf(effect))
                 media3Effect = effect
+                media3OverlayEffect = Media3OverlayEffect(listOf(faceStickerOverlay))
                 controller = cameraController
                 view.controller = cameraController
                 cameraController.bindToLifecycle(owner as LifecycleOwner)
