@@ -54,6 +54,8 @@ class _CameraScreenState extends State<CameraScreen>
   bool _recordingBlinkVisible = true;
   bool _selfieFlashEnabled = false;
   int _selfieFlashLevel = 2;
+  String _selfieFlashStyle = 'circular';
+  Color _selfieFlashColor = const Color(0xFFFFEDB5);
   final GlobalKey _cameraPreviewKey = GlobalKey();
   String? _selectedTemplate;
   String? _selectedSticker;
@@ -672,38 +674,187 @@ class _CameraScreenState extends State<CameraScreen>
 
   Future<void> _showSelfieFlashPicker() async {
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
-    const labelsAr = ['إيقاف', 'خفيف', 'متوسط', 'قوي', 'قوي جداً'];
-    const labelsEn = ['Off', 'Soft', 'Medium', 'Strong', 'Extra strong'];
-    await showModalBottomSheet<void>(
+    const colors = <Color>[
+      Color(0xFFBDF5FF),
+      Color(0xFFFFEDB5),
+      Color(0xFFFFFFFF),
+    ];
+    await showGeneralDialog<void>(
       context: context,
-      backgroundColor: const Color(0xFF202020),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(isArabic ? 'فلاش السيلفي' : 'Selfie flash',
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(isArabic ? 'اختر سماكة هالة الضوء حول الشاشة' : 'Choose the edge-light thickness',
-                style: const TextStyle(color: Colors.white70)),
-              for (var level = 0; level < 5; level++)
-                ListTile(
-                  title: Text(isArabic ? labelsAr[level] : labelsEn[level],
-                    style: const TextStyle(color: Colors.white)),
-                  trailing: _selfieFlashLevel == level && _selfieFlashEnabled
-                    ? const Icon(Icons.check, color: Color(0xFFFFFC00)) : null,
-                  onTap: () {
-                    setState(() {
-                      _selfieFlashLevel = level == 0 ? 1 : level;
-                      _selfieFlashEnabled = level != 0;
-                    });
-                    setSheetState(() {});
-                    Navigator.pop(sheetContext);
-                  },
+      barrierDismissible: true,
+      barrierLabel: isArabic ? 'إغلاق إعدادات الفلاش' : 'Close flash settings',
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 104, left: 18, right: 18),
+              child: Material(
+                color: Colors.transparent,
+                child: StatefulBuilder(
+                  builder: (context, setDialogState) => Container(
+                    width: 330,
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                    decoration: BoxDecoration(
+                      color: const Color(0xE91A1A1A),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: Colors.white.withOpacity(.08)),
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black45, blurRadius: 28, offset: Offset(0, 12)),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(isArabic ? 'الفلاش' : 'Flash',
+                          style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _selfieFlashStyleChoice(
+                              isArabic ? 'دائري' : 'Circular',
+                              _selfieFlashStyle == 'circular',
+                              () => setDialogState(() {
+                                _selfieFlashStyle = 'circular';
+                                setState(() {});
+                              }),
+                            ),
+                            const SizedBox(width: 26),
+                            _selfieFlashStyleChoice(
+                              isArabic ? 'عادي' : 'Normal',
+                              _selfieFlashStyle == 'normal',
+                              () => setDialogState(() {
+                                _selfieFlashStyle = 'normal';
+                                setState(() {});
+                              }),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(.09),
+                            borderRadius: BorderRadius.circular(40),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: colors.map((color) => GestureDetector(
+                              onTap: () => setDialogState(() {
+                                _selfieFlashColor = color;
+                                setState(() {});
+                              }),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 150),
+                                width: 48, height: 48,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: _selfieFlashColor == color
+                                        ? const Color(0xFFFFFC00)
+                                        : Colors.white54,
+                                    width: _selfieFlashColor == color ? 3 : 1,
+                                  ),
+                                  boxShadow: _selfieFlashColor == color
+                                      ? [const BoxShadow(color: Colors.white38, blurRadius: 8)]
+                                      : null,
+                                ),
+                              ),
+                            )).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(.07),
+                            borderRadius: BorderRadius.circular(40),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.brightness_low, color: Colors.white70, size: 20),
+                              Expanded(
+                                child: Slider(
+                                  value: _selfieFlashLevel.toDouble(),
+                                  min: 1, max: 4, divisions: 3,
+                                  activeColor: const Color(0xFFFFFC00),
+                                  inactiveColor: Colors.white24,
+                                  onChanged: (value) => setDialogState(() {
+                                    _selfieFlashLevel = value.round();
+                                    setState(() {});
+                                  }),
+                                ),
+                              ),
+                              const Icon(Icons.brightness_high, color: Colors.white, size: 20),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(isArabic ? 'إيقاف الفلاش' : 'Turn flash off',
+                              style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                            Switch(
+                              value: _selfieFlashEnabled,
+                              activeColor: const Color(0xFFFFFC00),
+                              onChanged: (value) => setDialogState(() {
+                                _selfieFlashEnabled = value;
+                                setState(() {});
+                              }),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-            ]),
+              ),
+            ),
           ),
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(begin: const Offset(0, -0.08), end: Offset.zero).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _selfieFlashStyleChoice(String label, bool selected, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: TextStyle(
+              color: selected ? const Color(0xFFFFFC00) : Colors.white60,
+              fontSize: 16, fontWeight: FontWeight.w800,
+            )),
+            const SizedBox(height: 7),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: selected ? 52 : 0,
+              height: 3,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFC00),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1098,7 +1249,7 @@ class _CameraScreenState extends State<CameraScreen>
             if (_selfieFlashEnabled && provider.currentDirection == CameraLensDirection.front)
               Positioned.fill(
                 child: IgnorePointer(
-                  child: CustomPaint(painter: _SelfieEdgeFlashPainter(_selfieFlashLevel)),
+                  child: CustomPaint(painter: _SelfieEdgeFlashPainter(_selfieFlashLevel, _selfieFlashColor, _selfieFlashStyle)),
                 ),
               ),
 
@@ -1156,40 +1307,63 @@ class _CameraScreenState extends State<CameraScreen>
 
 class _SelfieEdgeFlashPainter extends CustomPainter {
   final int level;
-  const _SelfieEdgeFlashPainter(this.level);
+  final Color color;
+  final String style;
+
+  const _SelfieEdgeFlashPainter(this.level, this.color, this.style);
 
   @override
   void paint(Canvas canvas, Size size) {
     final strength = level.clamp(1, 4).toDouble();
     final thickness = 10.0 + (strength * 9.0);
+    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
+    if (style == 'normal') {
+      final edgeGlow = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withOpacity(.42), color.withOpacity(.02), color.withOpacity(.02), color.withOpacity(.42)],
+          stops: const [0, .22, .78, 1],
+        ).createShader(rect);
+      canvas.drawRect(rect, edgeGlow);
+      final sideGlow = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [color.withOpacity(.62), Colors.transparent, Colors.transparent, color.withOpacity(.62)],
+          stops: const [0, .18, .82, 1],
+        ).createShader(rect);
+      canvas.drawRect(rect, sideGlow);
+    }
     for (var i = 3; i >= 0; i--) {
       final inset = i * (thickness / 4);
-      final rect = Rect.fromLTWH(inset, inset, size.width - inset * 2, size.height - inset * 2);
+      final frame = Rect.fromLTWH(inset, inset, size.width - inset * 2, size.height - inset * 2);
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = thickness / 2
-        ..color = Colors.white.withOpacity(.10 + (strength * .045))
+        ..color = color.withOpacity(.10 + (strength * .055))
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, thickness * (1.1 + i.toDouble() * .35));
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(24.0 + inset)),
+        RRect.fromRectAndRadius(frame, Radius.circular(style == 'circular' ? 34 + inset : 22 + inset)),
         paint,
       );
     }
     final core = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = thickness * .32
-      ..color = Colors.white.withOpacity(.88);
+      ..color = color.withOpacity(.88);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(thickness / 2, thickness / 2, size.width - thickness, size.height - thickness),
-        const Radius.circular(20),
+        Radius.circular(style == 'circular' ? 34 : 20),
       ),
       core,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _SelfieEdgeFlashPainter oldDelegate) => oldDelegate.level != level;
+  bool shouldRepaint(covariant _SelfieEdgeFlashPainter oldDelegate) =>
+      oldDelegate.level != level || oldDelegate.color != color || oldDelegate.style != style;
 }
 
 class _TemplateOverlayPainter extends CustomPainter {
