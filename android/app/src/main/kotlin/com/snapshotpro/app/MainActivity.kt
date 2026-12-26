@@ -72,7 +72,7 @@ class MainActivity: FlutterActivity() {
                             FileInputStream(source).use { input -> input.copyTo(output) }
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                            val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                             resolver.update(uri, ready, null, null)
                         }
                         result.success(uri.toString())
