@@ -171,44 +171,71 @@ class ImageEffectEngine {
 
   void _applyFrame(img.Image image, String id) {
     final shortSide = math.min(image.width, image.height);
-    final thickness = math.max(3, (shortSide * 0.014).round());
+    final thickness = math.max(2, (shortSide * 0.008).round());
     final gold = id == 'gold';
     final film = id == 'film';
     final instant = id == 'instant';
-    final classic = id == 'classic';
-    final edgeR = gold ? 218 : (classic || instant ? 250 : 238);
-    final edgeG = gold ? 176 : (classic || instant ? 250 : 238);
-    final edgeB = gold ? 70 : (classic || instant ? 250 : 238);
+    final white = id == 'classic';
 
-    for (var y = 0; y < image.height; y++) {
-      for (var x = 0; x < image.width; x++) {
-        final left = x < thickness;
-        final right = x >= image.width - thickness;
-        final top = y < thickness;
-        final bottom = y >= image.height - (instant ? thickness * 5 : thickness);
-        if (left || right || top || bottom) {
-          image.setPixelRgb(x, y, edgeR, edgeG, edgeB);
+    if (gold || white) {
+      final color = gold ? [218, 176, 70] : [238, 238, 238];
+      final t = gold ? thickness : math.max(1, thickness ~/ 2);
+      if (gold) {
+        for (var y = 0; y < image.height; y++) {
+          for (var x = 0; x < image.width; x++) {
+            if (x < t || x >= image.width - t || y < t || y >= image.height - t) {
+              image.setPixelRgb(x, y, color[0], color[1], color[2]);
+            }
+          }
         }
-      }
-    }
-    if (film) {
-      final holeHeight = math.max(2, thickness ~/ 2).toInt();
-      final holeWidth = math.max(4, thickness).toInt();
-      final step = thickness * 3;
-      for (var x = thickness * 2; x < image.width - thickness * 2; x += step) {
-        for (var yy = 0; yy < holeHeight; yy++) {
-          for (var xx = 0; xx < holeWidth; xx++) {
-            image.setPixelRgb(x + xx, thickness + yy, 24, 24, 24);
-            image.setPixelRgb(x + xx, image.height - thickness - holeHeight + yy, 24, 24, 24);
+      } else {
+        // Classic frame is four small corner brackets, not a white box.
+        final length = math.max(12, shortSide ~/ 14);
+        for (var i = 0; i < length; i++) {
+          for (var j = 0; j < t; j++) {
+            for (final x in [t + i, image.width - t - 1 - i]) {
+              for (final y in [t + j, image.height - t - 1 - j]) {
+                image.setPixelRgb(x, y, color[0], color[1], color[2]);
+              }
+            }
+            for (final y in [t + i, image.height - t - 1 - i]) {
+              for (final x in [t + j, image.width - t - 1 - j]) {
+                image.setPixelRgb(x, y, color[0], color[1], color[2]);
+              }
+            }
           }
         }
       }
-    }
-    if (instant) {
-      // A subtle inner keyline makes the Polaroid-style frame read clearly.
-      final inner = thickness + math.max(2, thickness ~/ 3).toInt();
-      for (var x = inner; x < image.width - inner; x++) {
-        image.setPixelRgb(x, inner, 215, 215, 215);
+    } else if (film) {
+      final band = math.max(16, shortSide ~/ 22);
+      for (var y = 0; y < image.height; y++) {
+        if (y < band || y >= image.height - band) {
+          for (var x = 0; x < image.width; x++) {
+            image.setPixelRgb(x, y, 24, 24, 24);
+          }
+        }
+      }
+      final holeH = math.max(3, band ~/ 3);
+      final holeW = math.max(5, band ~/ 2);
+      for (var x = band; x < image.width - band; x += holeW * 2) {
+        for (var y in [band ~/ 3, image.height - band + band ~/ 3]) {
+          for (var yy = 0; yy < holeH && y + yy < image.height; yy++) {
+            for (var xx = 0; xx < holeW && x + xx < image.width; xx++) {
+              image.setPixelRgb(x + xx, y + yy, 245, 245, 245);
+            }
+          }
+        }
+      }
+    } else if (instant) {
+      final band = math.max(24, shortSide ~/ 8);
+      for (var y = image.height - band; y < image.height; y++) {
+        for (var x = 0; x < image.width; x++) {
+          final p = image.getPixel(x, y);
+          image.setPixelRgb(x, y,
+            _clamp8(p.r.toDouble() * .72 + 255 * .28),
+            _clamp8(p.g.toDouble() * .72 + 255 * .28),
+            _clamp8(p.b.toDouble() * .72 + 255 * .28));
+        }
       }
     }
   }
