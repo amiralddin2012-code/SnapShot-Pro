@@ -18,6 +18,7 @@ class CameraProvider extends ChangeNotifier {
   String _currentFilter = 'original';
   bool _gridEnabled = false;
   int _timerSeconds = 0;
+  String _videoQuality = 'HD';
   bool _disposed = false;
 
   bool get isCameraInitialized => _isCameraInitialized;
@@ -32,6 +33,7 @@ class CameraProvider extends ChangeNotifier {
   String get currentFilter => _currentFilter;
   bool get gridEnabled => _gridEnabled;
   int get timerSeconds => _timerSeconds;
+  String get videoQuality => _videoQuality;
   CameraController? get cameraController => _cameraController;
 
   Future<void> initializeCamera(CameraLensDirection direction, {bool force = false}) async {
@@ -302,6 +304,22 @@ class CameraProvider extends ChangeNotifier {
     }
     notifyListeners();
     return true;
+  }
+
+  Future<void> setVideoQuality(String quality) async {
+    if (_isRecording || !const ['SD', 'HD', 'FHD'].contains(quality)) return;
+    if (Platform.isAndroid) {
+      try {
+        await const MethodChannel('snapshot_pro/camera')
+            .invokeMethod<bool>('setVideoQuality', {'quality': quality});
+      } on PlatformException catch (error) {
+        _cameraError = error.message ?? 'تعذر تغيير جودة الفيديو.';
+        notifyListeners();
+        return;
+      }
+    }
+    _videoQuality = quality;
+    notifyListeners();
   }
 
   Future<bool> startVideoRecording() async {
