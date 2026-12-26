@@ -225,7 +225,7 @@ class _CameraScreenState extends State<CameraScreen>
                             : (_selectedSticker ?? 'none') == item['id'];
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: () {
+                  onTap: () async {
                     if (tool == 'filters') {
                       provider.setFilter(item['id']!);
                     } else if (tool == 'templates') {
