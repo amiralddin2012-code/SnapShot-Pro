@@ -60,7 +60,7 @@ private class CameraXPreviewPlatformView(
     }
 }
 
-@UnstableApi
+@OptIn(UnstableApi::class)
 internal object NativeCameraXBridge {
     private const val TAG = "SnapShotCameraX"
     private const val CHANNEL = "snapshot_pro/camera"
