@@ -45,6 +45,8 @@ flutter {
 
 dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.22"
+    // CameraX exposes ListenableFuture in its public API; keep Guava on the app compile classpath.
+    implementation "com.google.guava:guava:33.3.1-android"
     implementation 'androidx.multidex:multidex:2.0.1'
 
     def cameraxVersion = "1.5.3"
