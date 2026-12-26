@@ -236,13 +236,7 @@ class _CaptureButton extends StatelessWidget {
       child: Container(
         width: 78,
         height: 78,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isRecording ? Colors.red : Colors.white,
-            width: 4,
-          ),
-        ),
+        decoration: const BoxDecoration(shape: BoxShape.circle),
         child: ClipOval(
           child: Stack(fit: StackFit.expand, children: [
             Image.asset(
