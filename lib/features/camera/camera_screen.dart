@@ -700,37 +700,34 @@ class _CameraScreenState extends State<CameraScreen>
             _smallTopAction(Icons.share_outlined, isArabic ? 'مشاركة' : 'Share', _openShare),
           ]),
           const SizedBox(height: 5),
-          Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              InkWell(
-                customBorder: const CircleBorder(),
-                onTap: _quickMenuOpen ? _closeQuickMenu : _openQuickMenu,
-                child: SizedBox(
-                  width: 58, height: 58,
-                  child: Image.asset('assets/images/settings_cat.webp',
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.pets, color: Color(0xFFFFFC00), size: 38)),
-                ),
+          Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _quickMenuOpen ? _closeQuickMenu : _openQuickMenu,
+              child: SizedBox(
+                width: 58, height: 58,
+                child: Image.asset('assets/images/settings_cat.webp',
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.pets, color: Color(0xFFFFFC00), size: 38)),
               ),
-              if (!_quickMenuOpen)
-                const Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: Text('الخيارات', style: TextStyle(
-                    color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700,
-                    shadows: [Shadow(color: Colors.black, blurRadius: 2)],
-                  )),
-                ),
-            ]),
-            const SizedBox(width: 8),
+            ),
+            if (!_quickMenuOpen)
+              Padding(
+                padding: const EdgeInsets.only(top: 1, left: 3),
+                child: Text(isArabic ? 'الخيارات' : 'Options', style: const TextStyle(
+                  color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700,
+                  shadows: [Shadow(color: Colors.black, blurRadius: 2)],
+                )),
+              ),
             ClipRect(
               child: AnimatedSize(
-                duration: const Duration(milliseconds: 320),
+                duration: const Duration(milliseconds: 360),
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
                 child: AnimatedSlide(
-                  duration: const Duration(milliseconds: 320),
+                  duration: const Duration(milliseconds: 360),
                   curve: Curves.easeOutCubic,
-                  offset: _quickMenuOpen ? Offset.zero : const Offset(0, -0.08),
+                  offset: _quickMenuOpen ? Offset.zero : const Offset(0, -0.12),
                   child: SizedBox(
                     width: _quickMenuOpen ? 226 : 0,
                     child: _quickMenuOpen
@@ -786,8 +783,8 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
-  Widget providerQualityLabel(BuildContext context) =>
-      Text(context.watch<CameraProvider>().videoQuality);
+  String providerQualityLabel(BuildContext context) =>
+      context.watch<CameraProvider>().videoQuality;
 
   @override
   Widget build(BuildContext context) {
