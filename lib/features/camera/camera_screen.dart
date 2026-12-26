@@ -804,11 +804,9 @@ class _CameraScreenState extends State<CameraScreen>
             final cropX = (viewWidth - frameWidth * scale) / 2;
             final cropY = (viewHeight - frameHeight * scale) / 2;
             final left = (face['left'] as num).toDouble();
-            final top = (face['top'] as num).toDouble();
             final right = (face['right'] as num).toDouble();
-            final centerY = (face['top'] as num).toDouble();
+            final faceTop = (face['top'] as num).toDouble() * scale + cropY;
             var centerX = ((left + right) / 2) * scale + cropX;
-            final faceTop = centerY * scale + cropY;
             final faceWidth = (right - left) * scale;
             final isFront = context.read<CameraProvider>().currentDirection == CameraLensDirection.front;
             if (isFront) centerX = viewWidth - centerX;
