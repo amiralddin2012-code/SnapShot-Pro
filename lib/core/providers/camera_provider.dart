@@ -207,8 +207,9 @@ class CameraProvider extends ChangeNotifier {
           },
         );
       } on PlatformException catch (error) {
-        _cameraError = error.message ?? 'تعذر ضبط التركيز.';
-        notifyListeners();
+        // Focus/metering is optional and CameraX may cancel an older request
+        // when a newer tap arrives. Never surface this as a camera startup error.
+        debugPrint('Camera focus request skipped: ${error.message ?? error.code}');
       }
       return;
     }
