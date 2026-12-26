@@ -2,6 +2,9 @@ package com.snapshotpro.app
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.util.Log
 import android.view.View
 import androidx.camera.core.CameraSelector
@@ -129,6 +132,7 @@ internal object NativeCameraXBridge {
                 "setVideoQuality" -> setVideoQuality(call, result)
                 "setZoom" -> setZoom(call, result)
                 "focus" -> focus(call, result)
+                "setPreviewLook" -> setPreviewLook(call, result)
                 "dispose" -> {
                     release()
                     result.success(null)
@@ -138,6 +142,77 @@ internal object NativeCameraXBridge {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun setPreviewLook(call: MethodCall, result: MethodChannel.Result) {
+        val view = previewView
+        if (view == null) {
+            result.error("PREVIEW_NOT_READY", "Camera preview is not ready.", null)
+            return
+        }
+        try {
+            val filterId = call.argument<String>("filterId") ?: "original"
+            val effectId = call.argument<String>("effectId") ?: "none"
+            val matrix = ColorMatrix()
+            val filter = filterMatrix(filterId)
+            val effect = effectMatrix(effectId)
+            if (filter == null && effect == null) {
+                view.setLayerType(View.LAYER_TYPE_NONE, null)
+            } else {
+                if (filter != null) matrix.set(filter)
+                if (effect != null) matrix.postConcat(ColorMatrix(effect))
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                    colorFilter = ColorMatrixColorFilter(matrix)
+                }
+                // PreviewView uses COMPATIBLE/TextureView mode; a hardware layer
+                // applies the color matrix to the live camera texture itself.
+                view.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+            }
+            result.success(true)
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not apply live preview color matrix", error)
+            result.error("PREVIEW_LOOK_FAILED", error.message, null)
+        }
+    }
+
+    private fun filterMatrix(id: String): FloatArray? = when (id) {
+        "bw" -> floatArrayOf(
+            .213f,.715f,.072f,0f,0f, .213f,.715f,.072f,0f,0f,
+            .213f,.715f,.072f,0f,0f, 0f,0f,0f,1f,0f
+        )
+        "warm", "vintage", "retro" -> floatArrayOf(
+            1.12f,.02f,0f,0f,8f, 0f,1.02f,0f,0f,2f,
+            0f,0f,.82f,0f,-4f, 0f,0f,0f,1f,0f
+        )
+        "cool" -> floatArrayOf(
+            .94f,0f,0f,0f,0f, 0f,1.02f,0f,0f,0f,
+            0f,0f,1.14f,0f,8f, 0f,0f,0f,1f,0f
+        )
+        "vivid", "ins_style" -> floatArrayOf(
+            1.22f,-.08f,-.08f,0f,0f, -.08f,1.22f,-.08f,0f,0f,
+            -.08f,-.08f,1.22f,0f,0f, 0f,0f,0f,1f,0f
+        )
+        "soft" -> floatArrayOf(
+            1.06f,0f,0f,0f,8f, 0f,1.06f,0f,0f,8f,
+            0f,0f,1.06f,0f,8f, 0f,0f,0f,1f,0f
+        )
+        "dramatic" -> floatArrayOf(
+            1.28f,0f,0f,0f,-18f, 0f,1.28f,0f,0f,-18f,
+            0f,0f,1.28f,0f,-18f, 0f,0f,0f,1f,0f
+        )
+        else -> null
+    }
+
+    private fun effectMatrix(id: String): FloatArray? = when (id) {
+        "fade" -> floatArrayOf(
+            .90f,0f,0f,0f,22f, 0f,.90f,0f,0f,22f,
+            0f,0f,.90f,0f,22f, 0f,0f,0f,1f,0f
+        )
+        "matte" -> floatArrayOf(
+            .88f,0f,0f,0f,28f, 0f,.88f,0f,0f,28f,
+            0f,0f,.88f,0f,28f, 0f,0f,0f,1f,0f
+        )
+        else -> null
     }
 
     private fun selector(direction: String): CameraSelector =
