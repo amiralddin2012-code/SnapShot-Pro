@@ -58,10 +58,13 @@ class ImageEffectEngine {
     switch (id) {
       case 'bw':
         return [0.213,0.715,0.072,0, 0.213,0.715,0.072,0, 0.213,0.715,0.072,0];
+      case 'natural':
+        return [1.04,0,0,2, 0,1.03,0,2, 0,0,1.02,1];
       case 'warm':
       case 'vintage':
-      case 'retro':
         return [1.12,0.02,0,8, 0,1.02,0,2, 0,0,0.82,-4];
+      case 'retro':
+        return [1.10,0.03,0,10, 0.01,0.98,0,3, 0,0,0.78,-2];
       case 'cool':
         return [0.94,0,0,0, 0,1.02,0,0, 0,0,1.14,8];
       case 'vivid':
@@ -71,7 +74,6 @@ class ImageEffectEngine {
         return [1.28,0,0,-18, 0,1.28,0,-18, 0,0,1.28,-18];
       case 'soft':
         return [1.06,0,0,8, 0,1.06,0,8, 0,0,1.06,8];
-      case 'natural':
       case 'original':
         return null;
       default:
