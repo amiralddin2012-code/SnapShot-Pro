@@ -9,6 +9,7 @@ class CameraProvider extends ChangeNotifier {
   bool _isCameraInitialized = false;
   bool _isInitializing = false;
   bool _isRecording = false;
+  bool _audioEnabled = false;
   bool _faceDetected = false;
   String? _cameraError;
   CameraLensDirection _currentDirection = CameraLensDirection.front;
@@ -22,6 +23,7 @@ class CameraProvider extends ChangeNotifier {
   bool get isCameraInitialized => _isCameraInitialized;
   bool get isInitializing => _isInitializing;
   bool get isRecording => _isRecording;
+  bool get audioEnabled => _audioEnabled;
   bool get faceDetected => _faceDetected;
   String? get cameraError => _cameraError;
   CameraLensDirection get currentDirection => _currentDirection;
@@ -63,7 +65,7 @@ class CameraProvider extends ChangeNotifier {
       _currentDirection = camera.lensDirection;
 
       // Photo mode does not need microphone access.
-      controller = CameraController(camera, ResolutionPreset.high, enableAudio: false);
+      controller = CameraController(camera, ResolutionPreset.high, enableAudio: _audioEnabled);
       _cameraController = controller;
       await controller.initialize();
       if (!controller.value.isInitialized) {
@@ -261,6 +263,73 @@ class CameraProvider extends ChangeNotifier {
       ).catchError((_) => false);
     }
     notifyListeners();
+  }
+
+  Future<bool> setAudioEnabled(bool enabled) async {
+    if (_audioEnabled == enabled) return true;
+    if (enabled) {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        _cameraError = 'تم رفض إذن الميكروفون. يمكنك التسجيل بصوت مغلق أو تفعيل الإذن من إعدادات التطبيق.';
+        notifyListeners();
+        return false;
+      }
+    }
+    _audioEnabled = enabled;
+    if (!Platform.isAndroid && _isCameraInitialized) {
+      await initializeCamera(_currentDirection, force: true);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> startVideoRecording() async {
+    if (!_isCameraInitialized || _isRecording) return false;
+    try {
+      if (Platform.isAndroid) {
+        await const MethodChannel('snapshot_pro/camera').invokeMethod<String>(
+          'startRecording',
+          {'audioEnabled': _audioEnabled},
+        );
+      } else {
+        final controller = _cameraController;
+        if (controller == null || !controller.value.isInitialized) return false;
+        await controller.startVideoRecording();
+      }
+      _isRecording = true;
+      _cameraError = null;
+      notifyListeners();
+      return true;
+    } catch (error) {
+      _cameraError = 'تعذر بدء تسجيل الفيديو: $error';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<XFile?> stopVideoRecording() async {
+    if (!_isRecording) return null;
+    try {
+      XFile? file;
+      if (Platform.isAndroid) {
+        final path = await const MethodChannel('snapshot_pro/camera')
+            .invokeMethod<String>('stopRecording');
+        if (path != null) file = XFile(path);
+      } else {
+        final controller = _cameraController;
+        if (controller != null && controller.value.isRecordingVideo) {
+          file = await controller.stopVideoRecording();
+        }
+      }
+      _isRecording = false;
+      notifyListeners();
+      return file;
+    } catch (error) {
+      _isRecording = false;
+      _cameraError = 'تعذر إنهاء تسجيل الفيديو: $error';
+      notifyListeners();
+      return null;
+    }
   }
 
   Future<void> disposeCamera() async {
