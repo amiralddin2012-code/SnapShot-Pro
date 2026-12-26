@@ -813,13 +813,10 @@ class _CameraScreenState extends State<CameraScreen>
                               _quickMenuItem(icon: provider.gridEnabled ? Icons.grid_on : Icons.grid_off, label: isArabic ? 'الشبكة' : 'Grid', onTap: () { _closeQuickMenu(); provider.toggleGrid(); }),
                               _quickMenuItem(icon: Icons.timer_outlined, label: isArabic ? 'المؤقت' : 'Timer', onTap: () { _closeQuickMenu(); _showQuickTimerPicker(provider); }),
                               _quickMenuItem(icon: Icons.language, label: isArabic ? 'اللغات' : 'Languages', onTap: () { _closeQuickMenu(); _showQuickLanguagePicker(); }),
-                              _quickMenuItem(icon: _videoMode ? Icons.photo_camera : Icons.videocam,
-                                label: isArabic ? (_videoMode ? 'وضع الصور' : 'وضع الفيديو') : (_videoMode ? 'Photo mode' : 'Video mode'),
-                                onTap: () { _closeQuickMenu(); setState(() => _videoMode = !_videoMode); }),
-                              if (_videoMode)
-                                _quickMenuItem(icon: provider.audioEnabled ? Icons.mic : Icons.mic_off,
-                                  label: isArabic ? 'صوت الفيديو' : 'Video audio',
-                                  onTap: () { _closeQuickMenu(); _toggleRecordingAudio(); }),
+                              _quickMenuItem(icon: provider.audioEnabled ? Icons.mic : Icons.mic_off,
+                                label: isArabic ? 'صوت الفيديو' : 'Video audio',
+                                onTap: () { _closeQuickMenu(); _toggleRecordingAudio(); }),
+
                             ],
                           ),
                         )
