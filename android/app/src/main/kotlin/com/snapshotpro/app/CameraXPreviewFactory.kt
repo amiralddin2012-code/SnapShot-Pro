@@ -94,7 +94,7 @@ private data class TrackedFace(
  * and video encoding, so the sticker is burned into the recorded MP4.
  */
 @OptIn(UnstableApi::class)
-private class FaceStickerOverlay : CanvasOverlay() {
+private class FaceStickerOverlay : CanvasOverlay(true) {
     @Volatile private var trackedFace: TrackedFace? = null
     @Volatile private var sticker: String? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
