@@ -551,8 +551,12 @@ class _CameraScreenState extends State<CameraScreen>
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: () => setState(() => _quickMenuOpen = !_quickMenuOpen),
-              child: const SizedBox(width: 54, height: 54,
-                child: Center(child: Text('🐱⚙️', style: TextStyle(fontSize: 25)))),
+              child: SizedBox(width: 58, height: 58,
+                child: Image.asset(
+                  'assets/images/settings_cat.webp',
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.settings, color: Colors.white, size: 28),
+                )),
             ),
           ),
           ClipRect(
