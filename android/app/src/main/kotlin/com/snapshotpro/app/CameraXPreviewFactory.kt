@@ -180,9 +180,17 @@ internal object NativeCameraXBridge {
             .213f,.715f,.072f,0f,0f, .213f,.715f,.072f,0f,0f,
             .213f,.715f,.072f,0f,0f, 0f,0f,0f,1f,0f
         )
-        "warm", "vintage", "retro" -> floatArrayOf(
+        "natural" -> floatArrayOf(
+            1.04f,0f,0f,0f,2f, 0f,1.03f,0f,0f,2f,
+            0f,0f,1.02f,0f,1f, 0f,0f,0f,1f,0f
+        )
+        "warm", "vintage" -> floatArrayOf(
             1.12f,.02f,0f,0f,8f, 0f,1.02f,0f,0f,2f,
             0f,0f,.82f,0f,-4f, 0f,0f,0f,1f,0f
+        )
+        "retro" -> floatArrayOf(
+            1.10f,.03f,0f,0f,10f, .01f,.98f,0f,0f,3f,
+            0f,0f,.78f,0f,-2f, 0f,0f,0f,1f,0f
         )
         "cool" -> floatArrayOf(
             .94f,0f,0f,0f,0f, 0f,1.02f,0f,0f,0f,
