@@ -44,7 +44,6 @@ class _CameraScreenState extends State<CameraScreen>
   String? _selectedTemplate;
   String? _selectedSticker;
   String? _selectedEffect;
-  final ImageEffectEngine _imageEffects = const ImageEffectEngine();
 
   @override
   void initState() {
