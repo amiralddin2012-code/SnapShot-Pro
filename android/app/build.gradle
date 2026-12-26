@@ -55,4 +55,6 @@ dependencies {
     implementation "androidx.camera:camera-video:${cameraxVersion}"
     implementation "androidx.camera.media3:media3-effect:1.0.0-alpha04"
     implementation "androidx.media3:media3-effect:1.8.0"
+    // On-device face landmarks and tracking for live sticker anchoring.
+    implementation "com.google.mlkit:face-detection:16.1.7"
 }
