@@ -52,6 +52,8 @@ class _CameraScreenState extends State<CameraScreen>
   String? _selectedTemplate;
   String? _selectedSticker;
   String? _selectedEffect;
+  StreamSubscription<dynamic>? _faceSubscription;
+  Map<String, dynamic>? _trackedFace;
 
   @override
   void initState() {
@@ -65,11 +67,35 @@ class _CameraScreenState extends State<CameraScreen>
       vsync: this,
       duration: const Duration(milliseconds: 150),
     );
+    if (Platform.isAndroid) _subscribeToFaceTracking();
     if (!Platform.isAndroid) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _initializeCamera();
       });
     }
+  }
+
+  void _subscribeToFaceTracking() {
+    _faceSubscription?.cancel();
+    _faceSubscription = const EventChannel('snapshot_pro/faces')
+        .receiveBroadcastStream()
+        .listen((dynamic event) {
+      if (!mounted || event is! Map) return;
+      final rawFaces = event['faces'];
+      final faces = rawFaces is List ? rawFaces : const [];
+      final face = faces.isNotEmpty && faces.first is Map ? faces.first as Map : null;
+      setState(() {
+        _trackedFace = face == null
+            ? null
+            : <String, dynamic>{
+                'face': Map<String, dynamic>.from(face),
+                'imageWidth': (event['imageWidth'] as num?)?.toDouble() ?? 0,
+                'imageHeight': (event['imageHeight'] as num?)?.toDouble() ?? 0,
+              };
+      });
+    }, onError: (Object error) {
+      debugPrint('Face tracking stream error: $error');
+    });
   }
 
   void _onNativeCameraViewCreated(int viewId) {
@@ -90,6 +116,7 @@ class _CameraScreenState extends State<CameraScreen>
     _flashAnimation.dispose();
     _menuAutoCloseTimer?.cancel();
     _recordingTimer?.cancel();
+    _faceSubscription?.cancel();
     super.dispose();
   }
 
@@ -756,6 +783,64 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
+  Widget _buildTrackedStickerOverlay() {
+    final tracked = _trackedFace;
+    if (tracked == null) return const SizedBox.shrink();
+    final face = tracked['face'] as Map<String, dynamic>;
+    final frameWidth = (tracked['imageWidth'] as num).toDouble();
+    final frameHeight = (tracked['imageHeight'] as num).toDouble();
+    if (frameWidth <= 0 || frameHeight <= 0) return const SizedBox.shrink();
+
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final viewWidth = constraints.maxWidth;
+            final viewHeight = constraints.maxHeight;
+            // PreviewView uses FILL_CENTER, so match its center-crop transform.
+            final scaleX = viewWidth / frameWidth;
+            final scaleY = viewHeight / frameHeight;
+            final scale = scaleX > scaleY ? scaleX : scaleY;
+            final cropX = (viewWidth - frameWidth * scale) / 2;
+            final cropY = (viewHeight - frameHeight * scale) / 2;
+            final left = (face['left'] as num).toDouble();
+            final top = (face['top'] as num).toDouble();
+            final right = (face['right'] as num).toDouble();
+            final bottom = (face['bottom'] as num).toDouble();
+            var centerX = ((left + right) / 2) * scale + cropX;
+            final faceTop = top * scale + cropY;
+            final faceWidth = (right - left) * scale;
+            final isFront = context.read<CameraProvider>().currentDirection == CameraLensDirection.front;
+            if (isFront) centerX = viewWidth - centerX;
+            final stickerSize = (faceWidth * .58).clamp(54.0, 112.0).toDouble();
+            final roll = ((face['roll'] as num?)?.toDouble() ?? 0) * 0.01745329252;
+            final yaw = ((face['yaw'] as num?)?.toDouble() ?? 0).clamp(-35.0, 35.0);
+            final centerOffset = yaw * .45;
+            return Positioned(
+              left: centerX - stickerSize / 2 + centerOffset,
+              top: faceTop - stickerSize * .58,
+              width: stickerSize,
+              height: stickerSize,
+              child: Center(
+                child: Transform.rotate(
+                  angle: roll,
+                  child: Text(
+                    _selectedSticker!,
+                    style: TextStyle(
+                      fontSize: stickerSize * .82,
+                      height: 1,
+                      shadows: const [Shadow(color: Colors.black54, blurRadius: 10)],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CameraProvider>();
@@ -878,16 +963,8 @@ class _CameraScreenState extends State<CameraScreen>
                   ),
                 ),
               ),
-            if (_selectedSticker != null)
-              Positioned(
-                top: MediaQuery.sizeOf(context).height * .28,
-                left: 0, right: 0,
-                child: IgnorePointer(
-                  child: Center(child: Text(_selectedSticker!,
-                    style: const TextStyle(fontSize: 76,
-                      shadows: [Shadow(color: Colors.black54, blurRadius: 10)]))),
-                ),
-              ),
+            if (Platform.isAndroid && _selectedSticker != null && _selectedSticker != 'none')
+              _buildTrackedStickerOverlay(),
 
             if (provider.gridEnabled)
               const Positioned.fill(
