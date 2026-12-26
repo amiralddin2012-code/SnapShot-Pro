@@ -12,6 +12,8 @@ class BottomControlBar extends StatelessWidget {
   final VoidCallback? onOpenTemplates;
   final VoidCallback? onOpenEffects;
   final bool isRecording;
+  final int recordingSeconds;
+  final bool recordingBlink;
   final bool videoMode;
   final bool audioEnabled;
   final ValueChanged<bool>? onVideoModeChanged;
@@ -28,6 +30,8 @@ class BottomControlBar extends StatelessWidget {
     this.onOpenTemplates,
     this.onOpenEffects,
     this.isRecording = false,
+    this.recordingSeconds = 0,
+    this.recordingBlink = true,
     this.videoMode = false,
     this.audioEnabled = false,
     this.onVideoModeChanged,
@@ -53,7 +57,8 @@ class BottomControlBar extends StatelessWidget {
                 onOpenGallery?.call();
               },
             ),
-            _CaptureButton(onCapture: onCapture, isRecording: isRecording),
+            _CaptureButton(onCapture: onCapture, isRecording: isRecording,
+              recordingSeconds: recordingSeconds, recordingBlink: recordingBlink),
             _CircleIconButton(
               icon: Icons.flip_camera_ios_outlined,
               tooltip: l10n.switchCamera,
@@ -104,10 +109,14 @@ class _CircleIconButton extends StatelessWidget {
 class _CaptureButton extends StatelessWidget {
   final VoidCallback onCapture;
   final bool isRecording;
+  final int recordingSeconds;
+  final bool recordingBlink;
 
   const _CaptureButton({
     required this.onCapture,
     required this.isRecording,
+    required this.recordingSeconds,
+    required this.recordingBlink,
   });
 
   @override
@@ -117,10 +126,13 @@ class _CaptureButton extends StatelessWidget {
       child: SizedBox(
         width: 86,
         height: 86,
-        child: ClipOval(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ClipOval(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
               const ColoredBox(color: Color(0xFFFFFC00)),
               Image.asset(
                 'assets/images/shutter_cat.webp',
@@ -131,24 +143,48 @@ class _CaptureButton extends StatelessWidget {
                   size: 38,
                 ),
               ),
-              if (isRecording)
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: Container(
-                    margin: const EdgeInsets.all(7),
-                    width: 13,
-                    height: 13,
-                    decoration: const BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                      border: Border.fromBorderSide(
-                        BorderSide(color: Colors.white, width: 1),
+                  if (isRecording)
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: Padding(
+                        padding: const EdgeInsets.all(7),
+                        child: AnimatedOpacity(
+                          opacity: recordingBlink ? 1 : .12,
+                          duration: const Duration(milliseconds: 180),
+                          child: Container(
+                            width: 13,
+                            height: 13,
+                            decoration: const BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                              border: Border.fromBorderSide(
+                                BorderSide(color: Colors.white, width: 1),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
+                ],
+              ),
+            ),
+            if (isRecording)
+              Positioned(
+                top: -25,
+                left: -12,
+                right: -12,
+                child: Text(
+                  '${(recordingSeconds ~/ 60).toString().padLeft(2, '0')}:${(recordingSeconds % 60).toString().padLeft(2, '0')}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    shadows: [Shadow(color: Colors.black, blurRadius: 4)],
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
