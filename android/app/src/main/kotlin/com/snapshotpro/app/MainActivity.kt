@@ -134,8 +134,8 @@ class MainActivity: FlutterActivity() {
                             .coerceIn(0f, 1f)
                         val timestampTemplate = call.argument<String>("timestampTemplate")
                         val language = call.argument<String>("language") ?: "en"
-                        val recordingStartMillis = call.argument<Long>("recordingStartMillis")
-                            ?: System.currentTimeMillis()
+                        val recordingStartMillis = call.argument<Number>("recordingStartMillis")
+                            ?.toLong() ?: System.currentTimeMillis()
                         try {
                             VideoCompositionProcessor.export(
                                 this, videoPath, musicPath, musicVolume,
