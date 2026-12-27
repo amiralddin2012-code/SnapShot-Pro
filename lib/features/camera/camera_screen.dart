@@ -2221,113 +2221,113 @@ class _LiveGrainPainter extends CustomPainter {
 ColorFilter _filterColor(String id, [double strength = 1.0]) {
   switch (id) {
     case 'bw':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         0.213, 0.715, 0.072, 0, 0,
         0.213, 0.715, 0.072, 0, 0,
         0.213, 0.715, 0.072, 0, 0,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'warm':
     case 'vintage':
     case 'retro':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.12, 0.02, 0, 0, 8,
         0, 1.02, 0, 0, 2,
         0, 0, 0.82, 0, -4,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'cool':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         0.94, 0, 0, 0, 0,
         0, 1.02, 0, 0, 0,
         0, 0, 1.14, 0, 8,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'vivid':
     case 'ins_style':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.22, -0.08, -0.08, 0, 0,
         -0.08, 1.22, -0.08, 0, 0,
         -0.08, -0.08, 1.22, 0, 0,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'soft':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.06, 0, 0, 0, 8,
         0, 1.06, 0, 0, 8,
         0, 0, 1.06, 0, 8,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'dramatic':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.28, 0, 0, 0, -18,
         0, 1.28, 0, 0, -18,
         0, 0, 1.28, 0, -18,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'sepia':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .393, .769, .189, 0, 0,
         .349, .686, .168, 0, 0,
         .272, .534, .131, 0, 0,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'rose':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.10, .02, .04, 0, 5,
         .02, .96, .02, 0, 0,
         .04, .01, 1.08, 0, 4,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'teal':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .92, .02, .02, 0, 0,
         .02, 1.04, .02, 0, 2,
         .02, .08, 1.12, 0, 8,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'pastel':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .92, .03, .03, 0, 18,
         .03, .92, .03, 0, 18,
         .03, .03, .92, 0, 18,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'cinematic':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.12, .02, -.04, 0, -8,
         -.02, 1.04, .02, 0, 1,
         .02, .06, .92, 0, 3,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'sunset':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.18, .03, 0, 0, 10,
         .02, 1.02, 0, 0, 2,
         0, 0, .82, 0, -8,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'emerald':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .94, .04, .02, 0, 0,
         .02, 1.12, .04, 0, 4,
         .04, .08, .92, 0, 0,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'lavender':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.02, .02, .08, 0, 4,
         .02, .94, .06, 0, 0,
         .06, .02, 1.14, 0, 8,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'midnight':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .78, .02, .08, 0, -12,
         .02, .84, .12, 0, -8,
         .08, .12, 1.18, 0, 8,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'natural':
     case 'original':
     default:
