@@ -5,10 +5,15 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.RgbAdjustment
+import androidx.media3.effect.RgbFilter
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -22,6 +27,45 @@ import java.io.File
 internal object VideoCompositionProcessor {
     private var activeTransformer: Transformer? = null
 
+    private fun colorEffects(filterId: String, effectId: String?): List<Effect> {
+        val result = mutableListOf<Effect>()
+        fun rgb(red: Float, green: Float, blue: Float) {
+            result.add(
+                RgbAdjustment.Builder()
+                    .setRedScale(red)
+                    .setGreenScale(green)
+                    .setBlueScale(blue)
+                    .build()
+            )
+        }
+        when (filterId) {
+            "bw" -> result.add(RgbFilter.createGrayscaleFilter())
+            "warm", "vintage", "retro" -> rgb(1.12f, 1.02f, .84f)
+            "cool" -> rgb(.94f, 1.02f, 1.14f)
+            "vivid", "ins_style" -> { rgb(1.15f, 1.15f, 1.15f); result.add(Contrast(.16f)) }
+            "soft" -> result.add(Brightness(.03f))
+            "dramatic" -> result.add(Contrast(.34f))
+            "sepia" -> rgb(1.12f, .96f, .78f)
+            "rose" -> rgb(1.10f, .98f, 1.08f)
+            "teal" -> rgb(.94f, 1.05f, 1.12f)
+            "pastel" -> { rgb(.96f, .96f, .96f); result.add(Brightness(.07f)) }
+            "cinematic" -> { rgb(1.10f, 1.04f, .92f); result.add(Contrast(.18f)) }
+            "sunset" -> rgb(1.16f, 1.03f, .82f)
+            "emerald" -> rgb(.95f, 1.12f, .93f)
+            "lavender" -> rgb(1.02f, .96f, 1.13f)
+            "midnight" -> { rgb(.82f, .86f, 1.15f); result.add(Brightness(-.08f)) }
+        }
+        when (effectId) {
+            "fade", "matte", "dreamy" -> result.add(Brightness(.07f))
+            "sunlight" -> { rgb(1.07f, 1.02f, .94f); result.add(Brightness(.08f)) }
+            "noir" -> { result.add(RgbFilter.createGrayscaleFilter()); result.add(Contrast(.24f)) }
+            "bloom", "glow" -> { result.add(Brightness(.10f)); result.add(Contrast(.08f)) }
+            "light_leak" -> { rgb(1.08f, 1.02f, .94f); result.add(Brightness(.06f)) }
+            "frost" -> { rgb(.93f, 1.02f, 1.15f); result.add(Brightness(.04f)) }
+        }
+        return result
+    }
+
     fun export(
         context: Context,
         videoPath: String,
@@ -30,18 +74,32 @@ internal object VideoCompositionProcessor {
         timestampTemplate: String?,
         language: String,
         recordingStartMillis: Long,
+        filterId: String,
+        effectId: String?,
+        frameTemplateId: String?,
+        stickerId: String?,
+        faceSamples: List<FaceSample>,
         callback: (String?, String?) -> Unit
     ) {
         val videoFile = File(videoPath)
         require(videoFile.isFile) { "Recorded video file was not found" }
         val outputFile = File(context.cacheDir, "SnapShot_Final_${System.currentTimeMillis()}.mp4")
-        val videoEffects = if (!timestampTemplate.isNullOrBlank()) {
-            listOf(OverlayEffect(listOf(
-                TimestampRenderer.videoOverlay(timestampTemplate, language, recordingStartMillis)
-            )))
-        } else {
-            emptyList()
+        val videoEffects = mutableListOf<Effect>()
+        videoEffects.addAll(colorEffects(filterId, effectId))
+        val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
+        if (!timestampTemplate.isNullOrBlank()) {
+            overlays.add(TimestampRenderer.videoOverlay(timestampTemplate, language, recordingStartMillis))
         }
+        if (!frameTemplateId.isNullOrBlank()) {
+            overlays.add(VideoFrameOverlay(frameTemplateId))
+        }
+        if (!stickerId.isNullOrBlank() && faceSamples.isNotEmpty()) {
+            overlays.add(VideoStickerOverlay(stickerId, faceSamples))
+        }
+        if (effectId in listOf("vignette", "glow", "light_leak", "sunlight")) {
+            overlays.add(VideoEffectOverlay(effectId!!))
+        }
+        if (overlays.isNotEmpty()) videoEffects.add(OverlayEffect(overlays))
         val videoItem = EditedMediaItem.Builder(
             MediaItem.fromUri(Uri.fromFile(videoFile))
         ).setEffects(Effects(emptyList(), videoEffects)).build()
