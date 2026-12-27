@@ -65,6 +65,16 @@ class ImageEffectEngine {
         return [1.12,0.02,0,8, 0,1.02,0,2, 0,0,0.82,-4];
       case 'retro':
         return [1.10,0.03,0,10, 0.01,0.98,0,3, 0,0,0.78,-2];
+      case 'sepia':
+        return [0.393,0.769,0.189,0, 0.349,0.686,0.168,0, 0.272,0.534,0.131,0];
+      case 'rose':
+        return [1.10,0.02,0.04,5, 0.02,0.96,0.02,0, 0.04,0.01,1.08,4];
+      case 'teal':
+        return [0.92,0.02,0.02,0, 0.02,1.04,0.02,2, 0.02,0.08,1.12,8];
+      case 'pastel':
+        return [0.92,0.03,0.03,18, 0.03,0.92,0.03,18, 0.03,0.03,0.92,18];
+      case 'cinematic':
+        return [1.12,0.02,-0.04,-8, -0.02,1.04,0.02,1, 0.02,0.06,0.92,3];
       case 'cool':
         return [0.94,0,0,0, 0,1.02,0,0, 0,0,1.14,8];
       case 'vivid':
@@ -87,6 +97,38 @@ class ImageEffectEngine {
   void _applyCreativeEffect(img.Image image, String id) {
     final width = image.width;
     final height = image.height;
+    if (id == 'sunlight') {
+      for (var y = 0; y < height; y++) {
+        final vertical = 1 - y / math.max(1, height - 1);
+        for (var x = 0; x < width; x++) {
+          final p = image.getPixel(x, y);
+          final glow = (0.10 + 0.12 * vertical) * (1 - (x / math.max(1, width - 1)) * 0.35);
+          image.setPixelRgb(x, y, _clamp8(p.r.toDouble() * (1 - glow) + 255 * glow),
+            _clamp8(p.g.toDouble() * (1 - glow) + 218 * glow),
+            _clamp8(p.b.toDouble() * (1 - glow) + 150 * glow));
+        }
+      }
+      return;
+    }
+    if (id == 'dreamy') {
+      final blurred = img.gaussianBlur(image, radius: math.max(1, math.min(width, height) ~/ 100));
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final p = image.getPixel(x, y), q = blurred.getPixel(x, y);
+          image.setPixelRgb(x, y, _clamp8(p.r * .78 + q.r * .12 + 25),
+            _clamp8(p.g * .78 + q.g * .12 + 25), _clamp8(p.b * .78 + q.b * .12 + 25));
+        }
+      }
+      return;
+    }
+    if (id == 'noir') {
+      for (final p in image) {
+        final y = (p.r * .2126 + p.g * .7152 + p.b * .0722);
+        final contrast = ((y - 128) * 1.22 + 128).clamp(0, 255).round();
+        p..r = contrast..g = contrast..b = contrast;
+      }
+      return;
+    }
     if (id == 'fade' || id == 'matte') {
       for (final p in image) {
         p
@@ -228,6 +270,31 @@ class ImageEffectEngine {
           }
         }
       }
+    } else if (id == 'minimal' || id == 'polaroid' || id == 'neon') {
+      final t = id == 'polaroid' ? math.max(3, shortSide ~/ 65) : math.max(2, shortSide ~/ 100);
+      if (id == 'polaroid') {
+        final bottom = math.max(t * 3, image.height ~/ 7);
+        for (var y = 0; y < image.height; y++) {
+          for (var x = 0; x < image.width; x++) {
+            if (x < t || x >= image.width - t || y < t || y >= image.height - bottom) {
+              image.setPixelRgb(x, y, 250, 248, 240);
+            }
+          }
+        }
+      } else {
+        final outer = id == 'neon' ? [40, 235, 255] : [245, 245, 245];
+        final inner = id == 'neon' ? [255, 55, 190] : [210, 210, 210];
+        for (var y = 0; y < image.height; y++) {
+          for (var x = 0; x < image.width; x++) {
+            final edge = x < t || x >= image.width - t || y < t || y >= image.height - t;
+            final innerEdge = x < t * 3 || x >= image.width - t * 3 || y < t * 3 || y >= image.height - t * 3;
+            if (edge || (id == 'neon' && innerEdge)) {
+              final c = edge ? outer : inner;
+              image.setPixelRgb(x, y, c[0], c[1], c[2]);
+            }
+          }
+        }
+      }
     } else if (instant) {
       final band = math.max(24, shortSide ~/ 8);
       for (var y = image.height - band; y < image.height; y++) {
@@ -245,28 +312,97 @@ class ImageEffectEngine {
   void _applySticker(img.Image image, String id) {
     final cx = image.width ~/ 2;
     final cy = image.height ~/ 4;
-    final radius = math.max(10, math.min(image.width, image.height) ~/ 22);
-    final color = switch (id) {
-      '❤️' => [235, 45, 80],
-      '⭐' => [255, 210, 45],
-      '🦋' => [100, 160, 255],
-      '🐱' => [255, 180, 90],
-      '🐶' => [190, 145, 95],
-      '🐰' => [245, 210, 220],
-      '🐼' => [235, 235, 235],
-      _ => [255, 255, 255],
-    };
-    // A compact visible badge; real face-anchored AR tracking is a separate
-    // ML pipeline and is deliberately not simulated by this static overlay.
-    for (var y = -radius; y <= radius; y++) {
-      for (var x = -radius; x <= radius; x++) {
-        if (x * x + y * y <= radius * radius) {
-          final px = cx + x, py = cy + y;
-          if (px >= 0 && py >= 0 && px < image.width && py < image.height) {
-            image.setPixelRgb(px, py, color[0], color[1], color[2]);
+    final unit = math.max(3, math.min(image.width, image.height) ~/ 42);
+    void disk(int x0, int y0, int radius, List<int> color) {
+      for (var y = -radius; y <= radius; y++) {
+        for (var x = -radius; x <= radius; x++) {
+          if (x * x + y * y <= radius * radius) {
+            final x1 = x0 + x, y1 = y0 + y;
+            if (x1 >= 0 && y1 >= 0 && x1 < image.width && y1 < image.height) {
+              image.setPixelRgb(x1, y1, color[0], color[1], color[2]);
+            }
           }
         }
       }
+    }
+    void line(int x0, int y0, int x1, int y1, List<int> color, int width) {
+      var dx = (x1 - x0).abs(), sx = x0 < x1 ? 1 : -1;
+      var dy = -(y1 - y0).abs(), sy = y0 < y1 ? 1 : -1;
+      var error = dx + dy;
+      while (true) {
+        disk(x0, y0, width, color);
+        if (x0 == x1 && y0 == y1) break;
+        final twice = 2 * error;
+        if (twice >= dy) { error += dy; x0 += sx; }
+        if (twice <= dx) { error += dx; y0 += sy; }
+      }
+    }
+    final dark = [48, 38, 42];
+    final white = [255, 255, 255];
+    switch (id) {
+      case '🐱':
+      case '🐶':
+      case '🐰':
+      case '🐼':
+        final fur = switch (id) {
+          '🐱' => [255, 177, 91],
+          '🐶' => [190, 145, 105],
+          '🐰' => [245, 215, 225],
+          _ => [235, 235, 235],
+        };
+        disk(cx, cy, unit * 7, fur);
+        if (id == '🐱' || id == '🐰') {
+          for (var i = 0; i < unit * 4; i++) {
+            for (var x = -i; x <= i; x++) {
+              final px = cx + x;
+              final py = cy - unit * 5 - i;
+              if (px >= 0 && py >= 0 && px < image.width && py < image.height) {
+                image.setPixelRgb(px, py, fur[0], fur[1], fur[2]);
+              }
+            }
+          }
+        } else if (id == '🐼') {
+          disk(cx - unit * 5, cy - unit * 5, unit * 3, dark);
+          disk(cx + unit * 5, cy - unit * 5, unit * 3, dark);
+        }
+        disk(cx - unit * 2, cy - unit, unit, dark);
+        disk(cx + unit * 2, cy - unit, unit, dark);
+        disk(cx, cy + unit * 2, unit, [245, 115, 135]);
+        if (id == '🐶') {
+          disk(cx - unit * 4, cy + unit, unit * 3, [245, 205, 180]);
+          disk(cx + unit * 4, cy + unit, unit * 3, [245, 205, 180]);
+        }
+        break;
+      case '❤️':
+        for (var y = -unit * 7; y <= unit * 7; y++) {
+          for (var x = -unit * 8; x <= unit * 8; x++) {
+            final nx = x / (unit * 8), ny = y / (unit * 7);
+            final shape = math.pow(nx * nx + ny * ny - 1, 3) - nx * nx * math.pow(ny, 3);
+            if (shape <= 0) disk(cx + x, cy + y, 0, [238, 45, 85]);
+          }
+        }
+        break;
+      case '⭐':
+        final points = <Offset>[];
+        for (var i = 0; i < 10; i++) {
+          final a = -math.pi / 2 + i * math.pi / 5;
+          final r = i.isEven ? unit * 8.0 : unit * 3.5;
+          points.add(Offset(cx + math.cos(a) * r, cy + math.sin(a) * r));
+        }
+        for (var i = 0; i < points.length; i++) {
+          final a = points[i], b = points[(i + 1) % points.length];
+          line(a.dx.round(), a.dy.round(), b.dx.round(), b.dy.round(), [255, 205, 35], unit);
+        }
+        break;
+      case '🦋':
+        disk(cx - unit * 5, cy - unit * 3, unit * 4, [115, 165, 255]);
+        disk(cx + unit * 5, cy - unit * 3, unit * 4, [175, 125, 255]);
+        disk(cx - unit * 5, cy + unit * 3, unit * 3, [255, 145, 205]);
+        disk(cx + unit * 5, cy + unit * 3, unit * 3, [255, 195, 115]);
+        disk(cx, cy, unit, dark);
+        break;
+      default:
+        disk(cx, cy, unit * 6, white);
     }
   }
 
