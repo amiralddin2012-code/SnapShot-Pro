@@ -21,6 +21,9 @@ Future<String> _processPhotoInBackground(Map<String, Object?> args) {
     templateId: args['templateId'] as String?,
     stickerId: args['stickerId'] as String?,
     effectId: args['effectId'] as String?,
+    stickerX: args['stickerX'] as double?,
+    stickerY: args['stickerY'] as double?,
+    stickerSizeRatio: args['stickerSizeRatio'] as double?,
   );
 }
 
@@ -580,6 +583,18 @@ class _CameraScreenState extends State<CameraScreen>
         // Show explicit feedback while the CPU image pipeline runs off the UI
         // isolate; this keeps the camera screen responsive on slower phones.
         if (mounted) setState(() => _processingPhoto = true);
+        final tracked = _trackedFace;
+        final trackedFace = tracked?['face'] as Map<String, dynamic>?;
+        final frameWidth = (tracked?['imageWidth'] as num?)?.toDouble() ?? 0;
+        final frameHeight = (tracked?['imageHeight'] as num?)?.toDouble() ?? 0;
+        final faceLeft = (trackedFace?['left'] as num?)?.toDouble() ?? 0;
+        final faceRight = (trackedFace?['right'] as num?)?.toDouble() ?? 0;
+        final faceTop = (trackedFace?['top'] as num?)?.toDouble() ?? 0;
+        final faceWidthRatio = frameWidth > 0 ? (faceRight - faceLeft) / frameWidth : 0.0;
+        final stickerAnchorValid = _selectedSticker != null && frameWidth > 0 &&
+            frameHeight > 0 && faceWidthRatio > 0 && faceWidthRatio < .9;
+        final stickerX = stickerAnchorValid ? (faceLeft + faceRight) / (2 * frameWidth) : null;
+        final stickerY = stickerAnchorValid ? (faceTop / frameHeight) - faceWidthRatio * .58 : null;
         final processedPath = await compute(_processPhotoInBackground, <String, Object?>{
           'inputPath': photo.path,
           'filterId': provider.currentFilter,
@@ -587,6 +602,9 @@ class _CameraScreenState extends State<CameraScreen>
           'templateId': _selectedTemplate,
           'stickerId': _selectedSticker,
           'effectId': _selectedEffect,
+          'stickerX': stickerX,
+          'stickerY': stickerY,
+          'stickerSizeRatio': stickerAnchorValid ? faceWidthRatio * .58 : null,
         });
         if (mounted) _showPreviewScreen(processedPath);
       } catch (error) {
