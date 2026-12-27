@@ -52,6 +52,14 @@ class FilterCatalog {
       previewColor: Color(0xFFE1BEE7), icon: Icons.bubble_chart),
     FilterItem(id: 'cinematic', name: 'Cinematic',
       previewColor: Color(0xFF607D8B), icon: Icons.movie_filter),
+    FilterItem(id: 'sunset', name: 'Sunset',
+      previewColor: Color(0xFFFF8A65), icon: Icons.wb_twilight),
+    FilterItem(id: 'emerald', name: 'Emerald',
+      previewColor: Color(0xFF43A047), icon: Icons.eco),
+    FilterItem(id: 'lavender', name: 'Lavender',
+      previewColor: Color(0xFF9575CD), icon: Icons.spa),
+    FilterItem(id: 'midnight', name: 'Midnight',
+      previewColor: Color(0xFF283593), icon: Icons.nightlight_round),
 
   ];
 }
@@ -192,6 +200,10 @@ String _localizedFilterName(BuildContext context, FilterItem filter) {
     'teal': 'تركواز',
     'pastel': 'باستيل',
     'cinematic': 'سينمائي',
+    'sunset': 'غروب',
+    'emerald': 'زمردي',
+    'lavender': 'لافندر',
+    'midnight': 'منتصف الليل',
   };
   return arabicNames[filter.id] ?? filter.name;
 }
