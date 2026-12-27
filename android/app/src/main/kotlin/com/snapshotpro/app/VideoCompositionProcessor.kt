@@ -7,6 +7,7 @@ import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.GainProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Brightness
@@ -150,6 +151,7 @@ internal object VideoCompositionProcessor {
             }
         }
         val transformer = Transformer.Builder(context.applicationContext)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .addListener(listener)
             .build()
         activeTransformer = transformer
