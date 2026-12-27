@@ -42,33 +42,24 @@ internal object TimestampRenderer {
 
     private fun drawText(canvas: Canvas, width: Int, height: Int, text: String) {
         if (width <= 0 || height <= 0) return
-        val horizontalPadding = (width * 0.035f).coerceAtLeast(12f)
-        val verticalPadding = (width * 0.018f).coerceAtLeast(7f)
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = (width * 0.034f).coerceIn(18f, 48f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            textSize = (width * 0.036f).coerceIn(20f, 52f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
+            setShadowLayer(textSize * .22f, 0f, textSize * .08f, Color.argb(210, 0, 0, 0))
+            letterSpacing = 0.035f
         }
-        val maxTextWidth = (width * 0.88f).toInt().coerceAtLeast(120)
+        val maxTextWidth = (width * 0.90f).toInt().coerceAtLeast(120)
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, textPaint, maxTextWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setIncludePad(false)
-            .setLineSpacing(0f, 1.05f)
+            .setLineSpacing(textSize * .12f, 1.08f)
             .build()
-        val boxWidth = layout.width + horizontalPadding * 2
-        val boxHeight = layout.height + verticalPadding * 2
-        val left = (width - boxWidth) / 2f
-        val top = height - boxHeight - (height * 0.055f)
-        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(158, 12, 12, 16)
-        }
-        canvas.drawRoundRect(
-            RectF(left, top, left + boxWidth, top + boxHeight),
-            boxHeight * 0.24f, boxHeight * 0.24f, background
-        )
+        val left = (width - layout.width) / 2f
+        val top = height - layout.height - (height * 0.075f)
         canvas.save()
-        canvas.translate(left + horizontalPadding, top + verticalPadding)
+        canvas.translate(left, top)
         layout.draw(canvas)
         canvas.restore()
     }
