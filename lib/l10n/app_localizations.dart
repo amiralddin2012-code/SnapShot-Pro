@@ -47,6 +47,8 @@ class AppLocalizations {
       'face_slim': 'تسمير الوجه',
       'nose_slim': 'تصغير الأنف',
       'lips_enhance': 'تعزيز الشفاه',
+      'gallery': 'المعرض',
+      'switch_camera': 'تبديل الكاميرا',
     },
     'en': {
       'app_name': 'SnapShot Pro',
@@ -81,6 +83,8 @@ class AppLocalizations {
       'face_slim': 'Face Slim',
       'nose_slim': 'Nose Slim',
       'lips_enhance': 'Lips Enhance',
+      'gallery': 'Gallery',
+      'switch_camera': 'Switch camera',
     },
     'fr': {
       'app_name': 'SnapShot Pro',
@@ -115,6 +119,8 @@ class AppLocalizations {
       'face_slim': 'Affiner le visage',
       'nose_slim': 'Affiner le nez',
       'lips_enhance': 'Améliorer les lèvres',
+      'gallery': 'Galerie',
+      'switch_camera': 'Changer de caméra',
     },
     'de': {
       'app_name': 'SnapShot Pro',
@@ -149,6 +155,8 @@ class AppLocalizations {
       'face_slim': 'Gesicht verschlanken',
       'nose_slim': 'Nase verschlanken',
       'lips_enhance': 'Lippen verbessern',
+      'gallery': 'Galerie',
+      'switch_camera': 'Kamera wechseln',
     },
     'es': {
       'app_name': 'SnapShot Pro',
@@ -183,6 +191,8 @@ class AppLocalizations {
       'face_slim': 'Afinar rostro',
       'nose_slim': 'Afinar nariz',
       'lips_enhance': 'Mejorar labios',
+      'gallery': 'Galería',
+      'switch_camera': 'Cambiar cámara',
     },
     'pt': {
       'app_name': 'SnapShot Pro',
@@ -217,6 +227,8 @@ class AppLocalizations {
       'face_slim': 'Afinar rosto',
       'nose_slim': 'Afinar nariz',
       'lips_enhance': 'Realçar lábios',
+      'gallery': 'Galeria',
+      'switch_camera': 'Trocar câmera',
     },
   };
   
@@ -258,6 +270,8 @@ class AppLocalizations {
   String get faceSlim => translate('face_slim');
   String get noseSlim => translate('nose_slim');
   String get lipsEnhance => translate('lips_enhance');
+  String get gallery => translate('gallery');
+  String get switchCamera => translate('switch_camera');
 }
 
 class _AppLocalizationsDelegate 

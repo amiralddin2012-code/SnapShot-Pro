@@ -39,9 +39,28 @@ class FilterCatalog {
     FilterItem(id: 'dramatic', name: 'Dramatic', 
       previewColor: Color(0xFF424242), icon: Icons.contrast),
     FilterItem(id: 'retro', name: 'Retro', 
-      previewColor: Color(0xFF8D6E63), icon: Icons.vintage),
+      previewColor: Color(0xFF8D6E63), icon: Icons.history),
     FilterItem(id: 'ins_style', name: 'Ins Style', 
       previewColor: Color(0xFFE1BEE7), icon: Icons.camera_alt),
+    FilterItem(id: 'sepia', name: 'Sepia',
+      previewColor: Color(0xFF9C7652), icon: Icons.filter_vintage),
+    FilterItem(id: 'rose', name: 'Rose',
+      previewColor: Color(0xFFF48FB1), icon: Icons.local_florist),
+    FilterItem(id: 'teal', name: 'Teal',
+      previewColor: Color(0xFF80DEEA), icon: Icons.water),
+    FilterItem(id: 'pastel', name: 'Pastel',
+      previewColor: Color(0xFFE1BEE7), icon: Icons.bubble_chart),
+    FilterItem(id: 'cinematic', name: 'Cinematic',
+      previewColor: Color(0xFF607D8B), icon: Icons.movie_filter),
+    FilterItem(id: 'sunset', name: 'Sunset',
+      previewColor: Color(0xFFFF8A65), icon: Icons.wb_twilight),
+    FilterItem(id: 'emerald', name: 'Emerald',
+      previewColor: Color(0xFF43A047), icon: Icons.eco),
+    FilterItem(id: 'lavender', name: 'Lavender',
+      previewColor: Color(0xFF9575CD), icon: Icons.spa),
+    FilterItem(id: 'midnight', name: 'Midnight',
+      previewColor: Color(0xFF283593), icon: Icons.nightlight_round),
+
   ];
 }
 
@@ -145,7 +164,7 @@ class _FilterChip extends StatelessWidget {
             Icon(filter.icon, color: Colors.white, size: 22),
             const SizedBox(height: 4),
             Text(
-              filter.name,
+              _localizedFilterName(context, filter),
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 9,
@@ -159,4 +178,32 @@ class _FilterChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String _localizedFilterName(BuildContext context, FilterItem filter) {
+  final l10n = AppLocalizations.of(context);
+  if (l10n.locale.languageCode != 'ar') return filter.name;
+  const arabicNames = <String, String>{
+    'original': 'الأصلي',
+    'natural': 'طبيعي',
+    'vintage': 'كلاسيكي',
+    'bw': 'أبيض وأسود',
+    'warm': 'دافئ',
+    'cool': 'بارد',
+    'vivid': 'حيوي',
+    'soft': 'ناعم',
+    'dramatic': 'درامي',
+    'retro': 'ريترو',
+    'ins_style': 'إنستغرام',
+    'sepia': 'سيبيا',
+    'rose': 'وردي',
+    'teal': 'تركواز',
+    'pastel': 'باستيل',
+    'cinematic': 'سينمائي',
+    'sunset': 'غروب',
+    'emerald': 'زمردي',
+    'lavender': 'لافندر',
+    'midnight': 'منتصف الليل',
+  };
+  return arabicNames[filter.id] ?? filter.name;
 }

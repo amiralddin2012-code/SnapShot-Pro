@@ -1,6 +1,8 @@
 allprojects {
     repositories {
         google()
+        // Google-hosted Maven Central mirror helps avoid transient Maven Central HTTP 429s in CI.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
 }
