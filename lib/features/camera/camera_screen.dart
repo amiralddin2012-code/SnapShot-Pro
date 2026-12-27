@@ -2124,64 +2124,75 @@ class _CameraGridPainter extends CustomPainter {
 }
 
 
+ColorFilter _scaledColorMatrix(List<double> matrix, double strength) {
+  const identity = <double>[
+    1,0,0,0,0, 0,1,0,0,0, 0,0,1,0,0, 0,0,0,1,0,
+  ];
+  final amount = strength.clamp(0.0, 1.0);
+  return ColorFilter.matrix(List<double>.generate(
+    20, (index) => identity[index] + (matrix[index] - identity[index]) * amount,
+    growable: false,
+  ));
+}
+
 ColorFilter _previewEffectColor(String? id, [double strength = 1.0]) {
   switch (id) {
     case 'fade':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .90, 0, 0, 0, 22,
         0, .90, 0, 0, 22,
         0, 0, .90, 0, 22,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'matte':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .88, 0, 0, 0, 28,
         0, .88, 0, 0, 28,
         0, 0, .88, 0, 28,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'sunlight':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.08, .02, 0, 0, 18,
         .02, 1.02, 0, 0, 10,
         0, 0, .88, 0, -2,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'dreamy':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .94, 0, 0, 0, 22,
         0, .94, 0, 0, 22,
         0, 0, .94, 0, 22,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'noir':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .255, .715, .072, 0, -18,
         .255, .715, .072, 0, -18,
         .255, .715, .072, 0, -18,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'bloom':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.08, 0, 0, 0, 12,
         0, 1.06, 0, 0, 12,
         0, 0, 1.04, 0, 12,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'light_leak':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         1.10, .02, .02, 0, 28,
         .02, 1.02, .02, 0, 14,
         .02, .02, .92, 0, 0,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     case 'frost':
-      return const ColorFilter.matrix(<double>[
+      return _scaledColorMatrix(<double>[
         .90, .03, .10, 0, 18,
         .02, 1.02, .04, 0, 18,
         .08, .10, 1.18, 0, 30,
         0, 0, 0, 1, 0,
-      ]);
+      ], strength);
     default:
       return const ColorFilter.mode(Colors.transparent, BlendMode.dst);
   }
