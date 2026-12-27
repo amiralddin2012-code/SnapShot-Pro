@@ -44,18 +44,18 @@ internal object VideoCompositionProcessor {
             "bw" -> result.add(RgbFilter.createGrayscaleFilter())
             "warm", "vintage", "retro" -> rgb(1.12f, 1.02f, .84f)
             "cool" -> rgb(.94f, 1.02f, 1.14f)
-            "vivid", "ins_style" -> { rgb(1.15f, 1.15f, 1.15f); result.add(Contrast(.16f)) }
-            "soft" -> result.add(Brightness(.03f))
-            "dramatic" -> result.add(Contrast(.34f))
+            "vivid", "ins_style" -> { rgb(1.15f, 1.15f, 1.15f); result.add(Contrast(.16f * filterStrength)) }
+            "soft" -> result.add(Brightness(.03f * filterStrength))
+            "dramatic" -> result.add(Contrast(.34f * filterStrength))
             "sepia" -> rgb(1.12f, .96f, .78f)
             "rose" -> rgb(1.10f, .98f, 1.08f)
             "teal" -> rgb(.94f, 1.05f, 1.12f)
-            "pastel" -> { rgb(.96f, .96f, .96f); result.add(Brightness(.07f)) }
-            "cinematic" -> { rgb(1.10f, 1.04f, .92f); result.add(Contrast(.18f)) }
+            "pastel" -> { rgb(.96f, .96f, .96f); result.add(Brightness(.07f * filterStrength)) }
+            "cinematic" -> { rgb(1.10f, 1.04f, .92f); result.add(Contrast(.18f * filterStrength)) }
             "sunset" -> rgb(1.16f, 1.03f, .82f)
             "emerald" -> rgb(.95f, 1.12f, .93f)
             "lavender" -> rgb(1.02f, .96f, 1.13f)
-            "midnight" -> { rgb(.82f, .86f, 1.15f); result.add(Brightness(-.08f)) }
+            "midnight" -> { rgb(.82f, .86f, 1.15f); result.add(Brightness(-.08f * filterStrength)) }
         }
         strength = effectStrength.coerceIn(0f, 1f)
         when (effectId) {
