@@ -96,7 +96,7 @@ internal object VideoCompositionProcessor {
         if (!stickerId.isNullOrBlank() && faceSamples.isNotEmpty()) {
             overlays.add(VideoStickerOverlay(stickerId, faceSamples))
         }
-        if (effectId in listOf("vignette", "glow", "light_leak", "sunlight")) {
+        if (effectId in listOf("vignette", "glow", "light_leak", "sunlight", "grain")) {
             overlays.add(VideoEffectOverlay(effectId!!))
         }
         if (overlays.isNotEmpty()) videoEffects.add(OverlayEffect(overlays))
