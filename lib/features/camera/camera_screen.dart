@@ -58,7 +58,7 @@ class _CameraScreenState extends State<CameraScreen>
   int _recordingSeconds = 0;
   bool _recordingBlinkVisible = true;
   bool _selfieFlashEnabled = false;
-  int _selfieFlashLevel = 2;
+  int _selfieFlashLevel = 4;
   String _selfieFlashStyle = 'circular';
   Color _selfieFlashColor = const Color(0xFFFFEDB5);
   final GlobalKey _cameraPreviewKey = GlobalKey();
@@ -70,6 +70,8 @@ class _CameraScreenState extends State<CameraScreen>
   String? _backgroundMusicPath;
   String? _backgroundMusicName;
   double _musicVolume = 0.35;
+  double _filterStrength = 1.0;
+  double _effectStrength = 1.0;
   Timer? _timestampTimer;
   DateTime _timestampNow = DateTime.now();
   int _recordingStartMillis = 0;
@@ -169,6 +171,8 @@ class _CameraScreenState extends State<CameraScreen>
       {
         'filterId': provider.currentFilter,
         'effectId': _selectedEffect ?? 'none',
+        'filterStrength': _filterStrength,
+        'effectStrength': _effectStrength,
       },
     ).catchError((Object error) {
       debugPrint('Native preview effect could not be applied: $error');
@@ -430,6 +434,34 @@ class _CameraScreenState extends State<CameraScreen>
                 );
                   },
                 ),
+              ),
+              if (tool == 'filters' || tool == 'effects') ...[
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(isArabic ? 'شدة التأثير' : 'Effect intensity',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    Text('${(((tool == 'filters' ? _filterStrength : _effectStrength) * 100).round())}%',
+                      style: const TextStyle(color: Color(0xFFFFFC00), fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(height: 58, width: double.infinity,
+                  child: CustomPaint(painter: _IntensityCurvePainter(
+                    tool == 'filters' ? _filterStrength : _effectStrength))),
+                Slider(
+                  value: tool == 'filters' ? _filterStrength : _effectStrength,
+                  min: 0, max: 1,
+                  activeColor: const Color(0xFFFFFC00),
+                  inactiveColor: Colors.white24,
+                  onChanged: (value) => setState(() {
+                    if (tool == 'filters') { _filterStrength = value; }
+                    else { _effectStrength = value; }
+                    _syncNativePreviewLook(provider);
+                  }),
+                ),
+              ],
               ),
             ),
           ]),
@@ -798,17 +830,17 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  Widget _buildTimestampPreview() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-    decoration: BoxDecoration(
-      color: Colors.black.withOpacity(.62),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.white24),
+  Widget _buildTimestampPreview() => Text(
+    _timestampPreviewText(),
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      color: Colors.white, fontSize: 15, height: 1.28, letterSpacing: .7,
+      fontWeight: FontWeight.w600, fontFamily: 'sans-serif',
+      shadows: [
+        Shadow(color: Color(0xB8000000), blurRadius: 10, offset: Offset(0, 2)),
+        Shadow(color: Color(0x66000000), blurRadius: 2, offset: Offset(0, 1)),
+      ],
     ),
-    child: Text(_timestampPreviewText(),
-      textAlign: TextAlign.center,
-      style: const TextStyle(color: Colors.white, fontSize: 13,
-        fontWeight: FontWeight.w700, shadows: [Shadow(blurRadius: 4, color: Colors.black)])),
   );
 
   Future<void> _showMusicSheet() async {
@@ -1710,6 +1742,37 @@ class _CameraScreenState extends State<CameraScreen>
   }
 }
 
+class _IntensityCurvePainter extends CustomPainter {
+  final double value;
+  const _IntensityCurvePainter(this.value);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final grid = Paint()..color = Colors.white.withOpacity(.12)..strokeWidth = 1;
+    for (var i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final path = Path()..moveTo(0, size.height * .82);
+    path.cubicTo(size.width * .22, size.height * .82,
+      size.width * .30, size.height * .18,
+      size.width * value, size.height * (1 - value * .82));
+    final glow = Paint()..color = const Color(0xFFFFFC00).withOpacity(.18)
+      ..style = PaintingStyle.stroke..strokeWidth = 8..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+    canvas.drawPath(path, glow);
+    final line = Paint()..color = const Color(0xFFFFFC00)
+      ..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeCap = StrokeCap.round;
+    canvas.drawPath(path, line);
+    final point = Offset(size.width * value, size.height * (1 - value * .82));
+    canvas.drawCircle(point, 5, Paint()..color = const Color(0xFFFFFC00));
+    canvas.drawCircle(point, 8, Paint()..color = const Color(0xFFFFFC00).withOpacity(.25));
+  }
+
+  @override
+  bool shouldRepaint(covariant _IntensityCurvePainter oldDelegate) => oldDelegate.value != value;
+}
+
 class _SelfieEdgeFlashPainter extends CustomPainter {
   final int level;
   final Color color;
@@ -1723,9 +1786,9 @@ class _SelfieEdgeFlashPainter extends CustomPainter {
     final strength = level.clamp(1, 4).toDouble();
     // A screen flash should illuminate the live selfie preview, not draw a
     // decorative outline. Build wide, feathered light fields from all edges.
-    final band = (size.shortestSide * (style == 'circular' ? .24 : .18))
-        .clamp(72.0, 190.0).toDouble();
-    final peak = (.22 + strength * .105).clamp(.0, .68).toDouble();
+    final band = (size.shortestSide * (style == 'circular' ? .40 : .34))
+        .clamp(112.0, 280.0).toDouble();
+    final peak = (.34 + strength * .145).clamp(.0, .94).toDouble();
     final rect = Offset.zero & size;
 
     void edge(Rect area, Alignment begin, Alignment end, List<double> stops) {
@@ -1747,7 +1810,7 @@ class _SelfieEdgeFlashPainter extends CustomPainter {
     // Top and bottom glow. Circular mode uses a wider, softer falloff.
     edge(Rect.fromLTWH(0, 0, size.width, band),
         Alignment.topCenter, Alignment.bottomCenter,
-        style == 'circular' ? const [0, .22, .62, 1] : const [0, .14, .48, 1]);
+        style == 'circular' ? const [0, .30, .72, 1] : const [0, .20, .58, 1]);
     edge(Rect.fromLTWH(0, size.height - band, size.width, band),
         Alignment.bottomCenter, Alignment.topCenter,
         style == 'circular' ? const [0, .22, .62, 1] : const [0, .14, .48, 1]);
@@ -1755,7 +1818,7 @@ class _SelfieEdgeFlashPainter extends CustomPainter {
     // Side illumination extends the glow inward, like a front-screen flash.
     edge(Rect.fromLTWH(0, 0, band, size.height),
         Alignment.centerLeft, Alignment.centerRight,
-        style == 'circular' ? const [0, .18, .58, 1] : const [0, .12, .42, 1]);
+        style == 'circular' ? const [0, .26, .68, 1] : const [0, .18, .54, 1]);
     edge(Rect.fromLTWH(size.width - band, 0, band, size.height),
         Alignment.centerRight, Alignment.centerLeft,
         style == 'circular' ? const [0, .18, .58, 1] : const [0, .12, .42, 1]);
@@ -1779,7 +1842,7 @@ class _SelfieEdgeFlashPainter extends CustomPainter {
       ..shader = RadialGradient(
         center: Alignment.center,
         radius: 1.05,
-        colors: [color.withOpacity(.015 * strength), color.withOpacity(.045 * strength)],
+        colors: [color.withOpacity(.035 * strength), color.withOpacity(.12 * strength)],
         stops: const [0, 1],
       ).createShader(rect);
     canvas.drawRect(rect, lift);
@@ -2061,7 +2124,7 @@ class _CameraGridPainter extends CustomPainter {
 }
 
 
-ColorFilter _previewEffectColor(String? id) {
+ColorFilter _previewEffectColor(String? id, [double strength = 1.0]) {
   switch (id) {
     case 'fade':
       return const ColorFilter.matrix(<double>[
@@ -2144,7 +2207,7 @@ class _LiveGrainPainter extends CustomPainter {
   bool shouldRepaint(covariant _LiveGrainPainter oldDelegate) => false;
 }
 
-ColorFilter _filterColor(String id) {
+ColorFilter _filterColor(String id, [double strength = 1.0]) {
   switch (id) {
     case 'bw':
       return const ColorFilter.matrix(<double>[
