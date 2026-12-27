@@ -306,14 +306,17 @@ class _CameraScreenState extends State<CameraScreen>
             Text(title, style: const TextStyle(color: Colors.white,
               fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 18),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: choices[tool]!.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4, mainAxisSpacing: 12, crossAxisSpacing: 10,
-                childAspectRatio: 0.9),
-              itemBuilder: (context, index) {
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetContext).size.height * .62),
+              child: SingleChildScrollView(
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: choices[tool]!.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4, mainAxisSpacing: 12, crossAxisSpacing: 10,
+                    childAspectRatio: 0.9),
+                  itemBuilder: (context, index) {
                 final item = choices[tool]![index];
                 final selected = tool == 'filters'
                     ? provider.currentFilter == item['id']
@@ -359,7 +362,9 @@ class _CameraScreenState extends State<CameraScreen>
                       ]),
                   ),
                 );
-              },
+                  },
+                ),
+              ),
             ),
           ]),
         ),
@@ -1472,10 +1477,10 @@ class _TemplateOverlayPainter extends CustomPainter {
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, size.height - 16, 11, 8), const Radius.circular(2)), hole);
       }
     } else if (templateId == 'polaroid') {
-      final frame = Paint()..color = const Color(0xFFF8F5EA);
+      final frame = Paint()..color = const Color(0xFFF8F5EA)..style = PaintingStyle.stroke..strokeWidth = 3;
       canvas.drawRect(rect.deflate(8), frame);
-      canvas.drawRect(Rect.fromLTWH(18, 18, size.width - 36, size.height - 108),
-        Paint()..color = Colors.black.withOpacity(.08));
+      canvas.drawRect(Rect.fromLTWH(10, size.height - 82, size.width - 20, 72),
+        Paint()..color = const Color(0xFFF8F5EA).withOpacity(.92));
     } else if (templateId == 'neon') {
       final cyan = Paint()..color = const Color(0xFF40EBFF)..style = PaintingStyle.stroke..strokeWidth = 3;
       final pink = Paint()..color = const Color(0xFFFF37BE)..style = PaintingStyle.stroke..strokeWidth = 1.5;
