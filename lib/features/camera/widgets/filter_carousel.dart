@@ -42,6 +42,17 @@ class FilterCatalog {
       previewColor: Color(0xFF8D6E63), icon: Icons.history),
     FilterItem(id: 'ins_style', name: 'Ins Style', 
       previewColor: Color(0xFFE1BEE7), icon: Icons.camera_alt),
+    FilterItem(id: 'sepia', name: 'Sepia',
+      previewColor: Color(0xFF9C7652), icon: Icons.filter_vintage),
+    FilterItem(id: 'rose', name: 'Rose',
+      previewColor: Color(0xFFF48FB1), icon: Icons.local_florist),
+    FilterItem(id: 'teal', name: 'Teal',
+      previewColor: Color(0xFF80DEEA), icon: Icons.water),
+    FilterItem(id: 'pastel', name: 'Pastel',
+      previewColor: Color(0xFFE1BEE7), icon: Icons.bubble_chart),
+    FilterItem(id: 'cinematic', name: 'Cinematic',
+      previewColor: Color(0xFF607D8B), icon: Icons.movie_filter),
+
   ];
 }
 
@@ -176,6 +187,11 @@ String _localizedFilterName(BuildContext context, FilterItem filter) {
     'dramatic': 'درامي',
     'retro': 'ريترو',
     'ins_style': 'إنستغرام',
+    'sepia': 'سيبيا',
+    'rose': 'وردي',
+    'teal': 'تركواز',
+    'pastel': 'باستيل',
+    'cinematic': 'سينمائي',
   };
   return arabicNames[filter.id] ?? filter.name;
 }
