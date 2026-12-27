@@ -317,11 +317,11 @@ class ImageEffectEngine {
   }
 
   void _applySticker(img.Image image, String id, {double? centerX, double? centerY, double? sizeRatio}) {
-    final cx = ((centerX ?? .5) * image.width).round().clamp(0, image.width - 1);
-    final cy = ((centerY ?? .25) * image.height).round().clamp(0, image.height - 1);
-    final unit = sizeRatio == null
+    final cx = ((centerX ?? .5) * image.width).round().clamp(0, image.width - 1).toInt();
+    final cy = ((centerY ?? .25) * image.height).round().clamp(0, image.height - 1).toInt();
+    final unit = (sizeRatio == null
         ? math.max(3, math.min(image.width, image.height) ~/ 42)
-        : math.max(2, (image.width * sizeRatio / 14).round());
+        : math.max(2, (image.width * sizeRatio / 14).round())).toInt();
     void disk(int x0, int y0, int radius, List<int> color) {
       for (var y = -radius; y <= radius; y++) {
         for (var x = -radius; x <= radius; x++) {
@@ -416,7 +416,7 @@ class ImageEffectEngine {
           final color = [[245,55,65],[255,155,45],[255,220,55],[70,190,110],[65,135,245]][ring];
           for (var a = 0; a < 180; a += 2) {
             final angle = math.pi + a * math.pi / 180;
-            disk(cx + (math.cos(angle) * radius).round(), cy + (math.sin(angle) * radius).round(), math.max(1, unit ~/ 2), color);
+            disk(cx + (math.cos(angle) * radius).round(), cy + (math.sin(angle) * radius).round(), math.max(1, unit ~/ 2).toInt(), color);
           }
         }
         break;
