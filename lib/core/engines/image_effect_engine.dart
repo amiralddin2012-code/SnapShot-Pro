@@ -80,6 +80,14 @@ class ImageEffectEngine {
         return [0.92,0.03,0.03,18, 0.03,0.92,0.03,18, 0.03,0.03,0.92,18];
       case 'cinematic':
         return [1.12,0.02,-0.04,-8, -0.02,1.04,0.02,1, 0.02,0.06,0.92,3];
+      case 'sunset':
+        return [1.18,0.03,0,10, 0.02,1.02,0,2, 0,0,0.82,-8];
+      case 'emerald':
+        return [0.94,0.04,0.02,0, 0.02,1.12,0.04,4, 0.04,0.08,0.92,0];
+      case 'lavender':
+        return [1.02,0.02,0.08,4, 0.02,0.94,0.06,0, 0.06,0.02,1.14,8];
+      case 'midnight':
+        return [0.78,0.02,0.08,-12, 0.02,0.84,0.12,-8, 0.08,0.12,1.18,8];
       case 'cool':
         return [0.94,0,0,0, 0,1.02,0,0, 0,0,1.14,8];
       case 'vivid':
@@ -133,6 +141,42 @@ class ImageEffectEngine {
         p.r = contrast;
         p.g = contrast;
         p.b = contrast;
+      }
+      return;
+    }
+    if (id == 'bloom') {
+      final blurred = img.gaussianBlur(image, radius: math.max(2, math.min(width, height) ~/ 75));
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final p = image.getPixel(x, y), q = blurred.getPixel(x, y);
+          final luma = (p.r * .2126 + p.g * .7152 + p.b * .0722) / 255;
+          final blend = (luma * .34).clamp(0.0, .34);
+          image.setPixelRgb(x, y, _clamp8(p.r * (1 - blend) + q.r * blend + 12 * blend),
+            _clamp8(p.g * (1 - blend) + q.g * blend + 12 * blend),
+            _clamp8(p.b * (1 - blend) + q.b * blend + 12 * blend));
+        }
+      }
+      return;
+    }
+    if (id == 'light_leak') {
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final p = image.getPixel(x, y);
+          final nx = x / math.max(1, width - 1), ny = y / math.max(1, height - 1);
+          final glow = (math.max(0.0, 1 - math.sqrt(nx * nx + ny * ny)) * .38).clamp(0.0, .38);
+          image.setPixelRgb(x, y, _clamp8(p.r * (1 - glow) + 255 * glow),
+            _clamp8(p.g * (1 - glow) + 125 * glow),
+            _clamp8(p.b * (1 - glow) + 55 * glow));
+        }
+      }
+      return;
+    }
+    if (id == 'frost') {
+      for (final p in image) {
+        p
+          ..r = _clamp8(p.r * .91 + 18)
+          ..g = _clamp8(p.g * 1.01 + 20)
+          ..b = _clamp8(p.b * 1.12 + 30);
       }
       return;
     }
@@ -273,6 +317,24 @@ class ImageEffectEngine {
           for (var yy = 0; yy < holeH && y + yy < image.height; yy++) {
             for (var xx = 0; xx < holeW && x + xx < image.width; xx++) {
               image.setPixelRgb(x + xx, y + yy, 245, 245, 245);
+            }
+          }
+        }
+      }
+    } else if (id == 'corner_gold' || id == 'white_frame') {
+      final color = id == 'corner_gold' ? [232, 190, 86] : [248, 248, 248];
+      final t = math.max(2, shortSide ~/ 160);
+      final length = math.max(20, shortSide ~/ 10);
+      for (var i = 0; i < length; i++) {
+        for (var j = 0; j < t; j++) {
+          for (final x in [t + i, image.width - t - 1 - i]) {
+            for (final y in [t + j, image.height - t - 1 - j]) {
+              image.setPixelRgb(x, y, color[0], color[1], color[2]);
+            }
+          }
+          for (final y in [t + i, image.height - t - 1 - i]) {
+            for (final x in [t + j, image.width - t - 1 - j]) {
+              image.setPixelRgb(x, y, color[0], color[1], color[2]);
             }
           }
         }
@@ -442,6 +504,29 @@ class ImageEffectEngine {
         disk(cx - unit * 4, cy, unit * 4, [255,105,165]);
         disk(cx + unit * 4, cy, unit * 4, [255,105,165]);
         disk(cx, cy, unit * 2, [245,45,115]);
+        break;
+      case '🦊':
+        disk(cx, cy, unit * 7, [225, 125, 55]);
+        disk(cx - unit * 5, cy - unit * 5, unit * 3, [225, 125, 55]);
+        disk(cx + unit * 5, cy - unit * 5, unit * 3, [225, 125, 55]);
+        disk(cx - unit * 2, cy - unit, unit, dark);
+        disk(cx + unit * 2, cy - unit, unit, dark);
+        disk(cx, cy + unit * 3, unit * 2, white);
+        disk(cx, cy + unit * 2, unit, [48, 38, 42]);
+        break;
+      case '🐸':
+        disk(cx, cy, unit * 7, [105, 205, 95]);
+        disk(cx - unit * 4, cy - unit * 5, unit * 3, [125, 225, 115]);
+        disk(cx + unit * 4, cy - unit * 5, unit * 3, [125, 225, 115]);
+        disk(cx - unit * 4, cy - unit * 5, unit, white);
+        disk(cx + unit * 4, cy - unit * 5, unit, white);
+        disk(cx - unit * 4, cy - unit * 5, unit ~/ 2, dark);
+        disk(cx + unit * 4, cy - unit * 5, unit ~/ 2, dark);
+        line(cx - unit * 3, cy + unit * 3, cx + unit * 3, cy + unit * 3, dark, 1);
+        break;
+      case '🌙':
+        disk(cx, cy, unit * 7, [255, 220, 105]);
+        disk(cx + unit * 4, cy - unit * 3, unit * 6, [48, 38, 42]);
         break;
       default:
         disk(cx, cy, unit * 6, white);
