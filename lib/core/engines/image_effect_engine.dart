@@ -15,6 +15,9 @@ class ImageEffectEngine {
     String? templateId,
     String? stickerId,
     String? effectId,
+    double? stickerX,
+    double? stickerY,
+    double? stickerSizeRatio,
   }) async {
     final sourceBytes = await File(inputPath).readAsBytes();
     final decoded = img.decodeImage(sourceBytes);
@@ -25,7 +28,9 @@ class ImageEffectEngine {
     if (beauty > 0) _applyBeauty(output, beauty.clamp(0.0, 1.0));
     if (effectId != null && effectId != 'none') _applyCreativeEffect(output, effectId);
     if (templateId != null && templateId != 'none') _applyFrame(output, templateId);
-    if (stickerId != null && stickerId != 'none') _applySticker(output, stickerId);
+    if (stickerId != null && stickerId != 'none') {
+      _applySticker(output, stickerId, centerX: stickerX, centerY: stickerY, sizeRatio: stickerSizeRatio);
+    }
     final separator = inputPath.lastIndexOf(Platform.pathSeparator);
     final extension = inputPath.lastIndexOf('.');
     final basePath = extension > separator
@@ -311,10 +316,12 @@ class ImageEffectEngine {
     }
   }
 
-  void _applySticker(img.Image image, String id) {
-    final cx = image.width ~/ 2;
-    final cy = image.height ~/ 4;
-    final unit = math.max(3, math.min(image.width, image.height) ~/ 42);
+  void _applySticker(img.Image image, String id, {double? centerX, double? centerY, double? sizeRatio}) {
+    final cx = ((centerX ?? .5) * image.width).round().clamp(0, image.width - 1);
+    final cy = ((centerY ?? .25) * image.height).round().clamp(0, image.height - 1);
+    final unit = sizeRatio == null
+        ? math.max(3, math.min(image.width, image.height) ~/ 42)
+        : math.max(2, (image.width * sizeRatio / 14).round());
     void disk(int x0, int y0, int radius, List<int> color) {
       for (var y = -radius; y <= radius; y++) {
         for (var x = -radius; x <= radius; x++) {
