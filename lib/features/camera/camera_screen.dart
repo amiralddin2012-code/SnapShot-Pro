@@ -173,6 +173,8 @@ class _CameraScreenState extends State<CameraScreen>
         'effectId': _selectedEffect ?? 'none',
         'filterStrength': _filterStrength,
         'effectStrength': _effectStrength,
+        'filterStrength': _filterStrength,
+        'effectStrength': _effectStrength,
       },
     ).catchError((Object error) {
       debugPrint('Native preview effect could not be applied: $error');
@@ -659,6 +661,8 @@ class _CameraScreenState extends State<CameraScreen>
               'recordingStartMillis': _recordingStartMillis,
               'filterId': provider.currentFilter,
               'effectId': _selectedEffect,
+           'filterStrength': _filterStrength,
+           'effectStrength': _effectStrength,
               'frameTemplateId': (_selectedTemplate != null && !_isTimestampTemplate(_selectedTemplate))
                   ? _selectedTemplate : null,
               'stickerId': _selectedSticker,
