@@ -175,6 +175,20 @@ internal class VideoEffectOverlay(private val effectId: String) : CanvasOverlay(
                 )
                 canvas.drawRect(0f, 0f, width, height, paint)
             }
+            "grain" -> {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1.1f }
+                var y = 9f
+                while (y < height) {
+                    var x = 7f
+                    while (x < width) {
+                        val selector = ((x.toInt() * 31 + y.toInt() * 17) % 7)
+                        paint.color = Color.argb(if (selector < 2) 42 else 18, 255, 255, 255)
+                        canvas.drawPoint(x, y, paint)
+                        x += 37f
+                    }
+                    y += 31f
+                }
+            }
         }
     }
 }
