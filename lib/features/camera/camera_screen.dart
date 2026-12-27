@@ -594,7 +594,7 @@ class _CameraScreenState extends State<CameraScreen>
         final stickerAnchorValid = _selectedSticker != null && frameWidth > 0 &&
             frameHeight > 0 && faceWidthRatio > 0 && faceWidthRatio < .9;
         final stickerX = stickerAnchorValid ? (faceLeft + faceRight) / (2 * frameWidth) : null;
-        final stickerY = stickerAnchorValid ? (faceTop / frameHeight) - faceWidthRatio * .58 : null;
+        final stickerY = stickerAnchorValid ? (faceTop / frameHeight) - faceWidthRatio * .0464 : null;
         final processedPath = await compute(_processPhotoInBackground, <String, Object?>{
           'inputPath': photo.path,
           'filterId': provider.currentFilter,
