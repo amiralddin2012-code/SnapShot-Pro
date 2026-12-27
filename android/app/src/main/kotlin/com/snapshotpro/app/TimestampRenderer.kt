@@ -54,7 +54,7 @@ internal object TimestampRenderer {
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, textPaint, maxTextWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setIncludePad(false)
-            .setLineSpacing(textSize * .12f, 1.08f)
+            .setLineSpacing(textPaint.textSize * .12f, 1.08f)
             .build()
         val left = (width - layout.width) / 2f
         val top = height - layout.height - (height * 0.075f)
