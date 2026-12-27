@@ -21,6 +21,8 @@ Future<String> _processPhotoInBackground(Map<String, Object?> args) {
     templateId: args['templateId'] as String?,
     stickerId: args['stickerId'] as String?,
     effectId: args['effectId'] as String?,
+    filterStrength: args['filterStrength'] as double? ?? 1.0,
+    effectStrength: args['effectStrength'] as double? ?? 1.0,
     stickerX: args['stickerX'] as double?,
     stickerY: args['stickerY'] as double?,
     stickerSizeRatio: args['stickerSizeRatio'] as double?,
@@ -661,6 +663,8 @@ class _CameraScreenState extends State<CameraScreen>
               'recordingStartMillis': _recordingStartMillis,
               'filterId': provider.currentFilter,
               'effectId': _selectedEffect,
+        'filterStrength': _filterStrength,
+        'effectStrength': _effectStrength,
            'filterStrength': _filterStrength,
            'effectStrength': _effectStrength,
               'frameTemplateId': (_selectedTemplate != null && !_isTimestampTemplate(_selectedTemplate))
