@@ -858,12 +858,19 @@ class _CameraScreenState extends State<CameraScreen>
                 title: Text(isArabic ? 'تسجيل صوت الميكروفون مع الموسيقى' : 'Record microphone with music',
                   style: const TextStyle(color: Colors.white)),
                 subtitle: Text(isArabic
-                    ? 'أوقفه لتسجيل الموسيقى وحدها دون صوت الميكروفون'
-                    : 'Turn off to record music without microphone audio',
+                    ? 'أوقفه لتسجيل الموسيقى وحدها دون صوت الميكروفون. استخدم سماعات لتجنب التقاط مكبر الهاتف.'
+                    : 'Turn off to record music without mic audio. Use headphones to prevent the phone speaker entering the mic.',
                   style: const TextStyle(color: Colors.white60, fontSize: 12)),
                 value: provider.audioEnabled,
                 onChanged: provider.isRecording ? null : (value) async {
-                  await provider.setAudioEnabled(value);
+                  final enabled = await provider.setAudioEnabled(value);
+                  if (!enabled && mounted) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(
+                      content: Text(isArabic
+                        ? 'لم يتم تفعيل الميكروفون. تحقق من إذن الميكروفون في إعدادات التطبيق.'
+                        : 'Microphone was not enabled. Check the app microphone permission.'),
+                    ));
+                  }
                   refreshSheet();
                 },
               ),
