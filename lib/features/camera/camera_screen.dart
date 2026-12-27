@@ -368,7 +368,8 @@ class _CameraScreenState extends State<CameraScreen>
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetContext) => SafeArea(
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, refreshSheet) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -439,6 +440,7 @@ class _CameraScreenState extends State<CameraScreen>
                   },
                 ),
               ),
+              ),
               if (tool == 'filters' || tool == 'effects') ...[
                 const SizedBox(height: 18),
                 Row(
@@ -463,12 +465,13 @@ class _CameraScreenState extends State<CameraScreen>
                     if (tool == 'filters') { _filterStrength = value; }
                     else { _effectStrength = value; }
                     _syncNativePreviewLook(provider);
+                    refreshSheet(() {});
                   }),
                 ),
               ],
-              ),
             ),
           ]),
+        ),
         ),
       ),
     );
