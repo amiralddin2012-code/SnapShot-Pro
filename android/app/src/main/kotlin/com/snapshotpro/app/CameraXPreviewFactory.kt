@@ -192,6 +192,30 @@ internal object NativeCameraXBridge {
             1.10f,.03f,0f,0f,10f, .01f,.98f,0f,0f,3f,
             0f,0f,.78f,0f,-2f, 0f,0f,0f,1f,0f
         )
+        "sepia" -> floatArrayOf(
+            .393f,.769f,.189f,0f,0f, .349f,.686f,.168f,0f,0f,
+            .272f,.534f,.131f,0f,0f, 0f,0f,0f,1f,0f
+        )
+        "rose" -> floatArrayOf(
+            1.10f,.02f,.04f,0f,5f, .02f,.96f,.02f,0f,0f,
+            .04f,.01f,1.08f,0f,4f, 0f,0f,0f,1f,0f
+        )
+        "teal" -> floatArrayOf(
+            .92f,.02f,.02f,0f,0f, .02f,1.04f,.02f,0f,2f,
+            .02f,.08f,1.12f,0f,8f, 0f,0f,0f,1f,0f
+        )
+        "pastel" -> floatArrayOf(
+            .92f,.03f,.03f,0f,18f, .03f,.92f,.03f,0f,18f,
+            .03f,.03f,.92f,0f,18f, 0f,0f,0f,1f,0f
+        )
+        "cinematic" -> floatArrayOf(
+            1.12f,.02f,-.04f,0f,-8f, -.02f,1.04f,.02f,0f,1f,
+            .02f,.06f,.92f,0f,3f, 0f,0f,0f,1f,0f
+        )
+        "ins_style" -> floatArrayOf(
+            1.22f,-.08f,-.08f,0f,0f, -.08f,1.22f,-.08f,0f,0f,
+            -.08f,-.08f,1.22f,0f,0f, 0f,0f,0f,1f,0f
+        )
         "cool" -> floatArrayOf(
             .94f,0f,0f,0f,0f, 0f,1.02f,0f,0f,0f,
             0f,0f,1.14f,0f,8f, 0f,0f,0f,1f,0f
@@ -219,6 +243,18 @@ internal object NativeCameraXBridge {
         "matte" -> floatArrayOf(
             .88f,0f,0f,0f,28f, 0f,.88f,0f,0f,28f,
             0f,0f,.88f,0f,28f, 0f,0f,0f,1f,0f
+        )
+        "sunlight" -> floatArrayOf(
+            1.08f,.02f,0f,0f,18f, .02f,1.02f,0f,0f,10f,
+            0f,0f,.88f,0f,-2f, 0f,0f,0f,1f,0f
+        )
+        "dreamy" -> floatArrayOf(
+            .94f,0f,0f,0f,22f, 0f,.94f,0f,0f,22f,
+            0f,0f,.94f,0f,22f, 0f,0f,0f,1f,0f
+        )
+        "noir" -> floatArrayOf(
+            .255f,.715f,.072f,0f,-18f, .255f,.715f,.072f,0f,-18f,
+            .255f,.715f,.072f,0f,-18f, 0f,0f,0f,1f,0f
         )
         else -> null
     }
