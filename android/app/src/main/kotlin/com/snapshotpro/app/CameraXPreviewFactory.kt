@@ -212,6 +212,22 @@ internal object NativeCameraXBridge {
             1.12f,.02f,-.04f,0f,-8f, -.02f,1.04f,.02f,0f,1f,
             .02f,.06f,.92f,0f,3f, 0f,0f,0f,1f,0f
         )
+        "sunset" -> floatArrayOf(
+            1.18f,.03f,0f,0f,10f, .02f,1.02f,0f,0f,2f,
+            0f,0f,.82f,0f,-8f, 0f,0f,0f,1f,0f
+        )
+        "emerald" -> floatArrayOf(
+            .94f,.04f,.02f,0f,0f, .02f,1.12f,.04f,0f,4f,
+            .04f,.08f,.92f,0f,0f, 0f,0f,0f,1f,0f
+        )
+        "lavender" -> floatArrayOf(
+            1.02f,.02f,.08f,0f,4f, .02f,.94f,.06f,0f,0f,
+            .06f,.02f,1.14f,0f,8f, 0f,0f,0f,1f,0f
+        )
+        "midnight" -> floatArrayOf(
+            .78f,.02f,.08f,0f,-12f, .02f,.84f,.12f,0f,-8f,
+            .08f,.12f,1.18f,0f,8f, 0f,0f,0f,1f,0f
+        )
         "ins_style" -> floatArrayOf(
             1.22f,-.08f,-.08f,0f,0f, -.08f,1.22f,-.08f,0f,0f,
             -.08f,-.08f,1.22f,0f,0f, 0f,0f,0f,1f,0f
@@ -255,6 +271,18 @@ internal object NativeCameraXBridge {
         "noir" -> floatArrayOf(
             .255f,.715f,.072f,0f,-18f, .255f,.715f,.072f,0f,-18f,
             .255f,.715f,.072f,0f,-18f, 0f,0f,0f,1f,0f
+        )
+        "bloom" -> floatArrayOf(
+            1.08f,0f,0f,0f,12f, 0f,1.06f,0f,0f,12f,
+            0f,0f,1.04f,0f,12f, 0f,0f,0f,1f,0f
+        )
+        "light_leak" -> floatArrayOf(
+            1.10f,.02f,.02f,0f,28f, .02f,1.02f,.02f,0f,14f,
+            .02f,.02f,.92f,0f,0f, 0f,0f,0f,1f,0f
+        )
+        "frost" -> floatArrayOf(
+            .90f,.03f,.10f,0f,18f, .02f,1.02f,.04f,0f,18f,
+            .08f,.10f,1.18f,0f,30f, 0f,0f,0f,1f,0f
         )
         else -> null
     }
