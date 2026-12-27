@@ -403,6 +403,39 @@ class ImageEffectEngine {
         disk(cx + unit * 5, cy + unit * 3, unit * 3, [255, 195, 115]);
         disk(cx, cy, unit, dark);
         break;
+      case '🌈':
+        for (var ring = 0; ring < 5; ring++) {
+          final radius = unit * (8 - ring);
+          final color = [[245,55,65],[255,155,45],[255,220,55],[70,190,110],[65,135,245]][ring];
+          for (var a = 0; a < 180; a += 2) {
+            final angle = math.pi + a * math.pi / 180;
+            disk(cx + (math.cos(angle) * radius).round(), cy + (math.sin(angle) * radius).round(), math.max(1, unit ~/ 2), color);
+          }
+        }
+        break;
+      case '🌻':
+        for (var petal = 0; petal < 12; petal++) {
+          final angle = petal * math.pi / 6;
+          disk(cx + (math.cos(angle) * unit * 6).round(), cy + (math.sin(angle) * unit * 6).round(), unit * 2, [255,190,35]);
+        }
+        disk(cx, cy, unit * 4, [105,65,35]);
+        break;
+      case '💎':
+        for (var y = -unit * 8; y <= unit * 8; y++) {
+          final half = (unit * 8 - y.abs()) ~/ 2 + unit * 2;
+          for (var x = -half; x <= half; x++) {
+            if (cx + x >= 0 && cx + x < image.width && cy + y >= 0 && cy + y < image.height) {
+              image.setPixelRgb(cx + x, cy + y, 65, 205, 235);
+            }
+          }
+        }
+        line(cx - unit * 6, cy - unit * 3, cx + unit * 6, cy - unit * 3, white, 1);
+        break;
+      case '🎀':
+        disk(cx - unit * 4, cy, unit * 4, [255,105,165]);
+        disk(cx + unit * 4, cy, unit * 4, [255,105,165]);
+        disk(cx, cy, unit * 2, [245,45,115]);
+        break;
       default:
         disk(cx, cy, unit * 6, white);
     }
