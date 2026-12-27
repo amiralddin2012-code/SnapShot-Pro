@@ -20,6 +20,8 @@ import java.io.File
 
 @OptIn(UnstableApi::class)
 internal object VideoCompositionProcessor {
+    private var activeTransformer: Transformer? = null
+
     fun export(
         context: Context,
         videoPath: String,
@@ -71,7 +73,10 @@ internal object VideoCompositionProcessor {
         val mainHandler = Handler(Looper.getMainLooper())
         val listener = object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                mainHandler.post { callback(outputFile.absolutePath, null) }
+                mainHandler.post {
+                    activeTransformer = null
+                    callback(outputFile.absolutePath, null)
+                }
             }
 
             override fun onError(
@@ -80,6 +85,7 @@ internal object VideoCompositionProcessor {
                 exportException: ExportException
             ) {
                 mainHandler.post {
+                    activeTransformer = null
                     outputFile.delete()
                     callback(null, exportException.message ?: "Media composition failed")
                 }
@@ -88,6 +94,7 @@ internal object VideoCompositionProcessor {
         val transformer = Transformer.Builder(context.applicationContext)
             .addListener(listener)
             .build()
+        activeTransformer = transformer
         transformer.start(composition, outputFile.absolutePath)
     }
 }
