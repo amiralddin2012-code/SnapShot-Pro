@@ -125,7 +125,9 @@ class ImageEffectEngine {
       for (final p in image) {
         final y = (p.r * .2126 + p.g * .7152 + p.b * .0722);
         final contrast = ((y - 128) * 1.22 + 128).clamp(0, 255).round();
-        p..r = contrast..g = contrast..b = contrast;
+        p.r = contrast;
+        p.g = contrast;
+        p.b = contrast;
       }
       return;
     }
@@ -383,15 +385,15 @@ class ImageEffectEngine {
         }
         break;
       case '⭐':
-        final points = <Offset>[];
+        final points = <math.Point<double>>[];
         for (var i = 0; i < 10; i++) {
           final a = -math.pi / 2 + i * math.pi / 5;
           final r = i.isEven ? unit * 8.0 : unit * 3.5;
-          points.add(Offset(cx + math.cos(a) * r, cy + math.sin(a) * r));
+          points.add(math.Point(cx + math.cos(a) * r, cy + math.sin(a) * r));
         }
         for (var i = 0; i < points.length; i++) {
           final a = points[i], b = points[(i + 1) % points.length];
-          line(a.dx.round(), a.dy.round(), b.dx.round(), b.dy.round(), [255, 205, 35], unit);
+          line(a.x.round(), a.y.round(), b.x.round(), b.y.round(), [255, 205, 35], unit);
         }
         break;
       case '🦋':
