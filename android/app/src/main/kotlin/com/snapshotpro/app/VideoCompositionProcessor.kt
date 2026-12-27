@@ -18,7 +18,7 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import java.io.File
 
-@UnstableApi
+@OptIn(UnstableApi::class)
 internal object VideoCompositionProcessor {
     fun export(
         context: Context,
