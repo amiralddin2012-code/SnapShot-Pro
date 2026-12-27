@@ -73,6 +73,8 @@ class _CameraScreenState extends State<CameraScreen>
   Timer? _timestampTimer;
   DateTime _timestampNow = DateTime.now();
   int _recordingStartMillis = 0;
+  final List<Map<String, double>> _videoFaceSamples = <Map<String, double>>[];
+  int _lastVideoFaceSampleMs = -1000;
 
   @override
   void initState() {
@@ -107,6 +109,9 @@ class _CameraScreenState extends State<CameraScreen>
       final rawFaces = event['faces'];
       final faces = rawFaces is List ? rawFaces : const [];
       final face = faces.isNotEmpty && faces.first is Map ? faces.first as Map : null;
+      if (face != null && context.read<CameraProvider>().isRecording) {
+        _recordVideoFaceSample(face, event);
+      }
       setState(() {
         _trackedFace = face == null
             ? null
@@ -119,6 +124,32 @@ class _CameraScreenState extends State<CameraScreen>
     }, onError: (Object error) {
       debugPrint('Face tracking stream error: $error');
     });
+  }
+
+  void _recordVideoFaceSample(Map face, dynamic event) {
+    if (_selectedSticker == null || event is! Map) return;
+    final frameWidth = (event['imageWidth'] as num?)?.toDouble() ?? 0;
+    final frameHeight = (event['imageHeight'] as num?)?.toDouble() ?? 0;
+    if (frameWidth <= 0 || frameHeight <= 0) return;
+    final left = (face['left'] as num?)?.toDouble() ?? 0;
+    final right = (face['right'] as num?)?.toDouble() ?? 0;
+    final top = (face['top'] as num?)?.toDouble() ?? 0;
+    final width = (right - left) / frameWidth;
+    if (width <= 0 || width >= .9) return;
+    final elapsed = _recordingStopwatch.elapsedMilliseconds;
+    if (elapsed - _lastVideoFaceSampleMs < 80) return;
+    _lastVideoFaceSampleMs = elapsed;
+    _videoFaceSamples.add(<String, double>{
+      'timeMs': elapsed.toDouble(),
+      'centerX': ((left + right) / 2 / frameWidth).clamp(0.0, 1.0),
+      'top': (top / frameHeight).clamp(0.0, 1.0),
+      'width': width.clamp(.02, .9),
+      'roll': (face['roll'] as num?)?.toDouble() ?? 0,
+      'yaw': (face['yaw'] as num?)?.toDouble() ?? 0,
+    });
+    if (_videoFaceSamples.length > 6000) {
+      _videoFaceSamples.removeRange(0, _videoFaceSamples.length - 6000);
+    }
   }
 
   void _onNativeCameraViewCreated(int viewId) {
@@ -497,6 +528,13 @@ class _CameraScreenState extends State<CameraScreen>
     if (_videoStartInProgress || _videoStopInProgress || provider.isRecording) return;
     _videoStartInProgress = true;
     final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    _videoFaceSamples.clear();
+    _lastVideoFaceSampleMs = -1000;
+    _recordingStartMillis = DateTime.now().millisecondsSinceEpoch;
+    _recordingStopwatch
+      ..stop()
+      ..reset()
+      ..start();
     final started = await provider.startVideoRecording();
     _videoStartInProgress = false;
     if (!mounted) return;
@@ -504,13 +542,13 @@ class _CameraScreenState extends State<CameraScreen>
       _recordingStopwatch
         ..stop()
         ..reset();
+      _videoFaceSamples.clear();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(provider.cameraError ??
             (isArabic ? 'تعذر بدء تسجيل الفيديو' : 'Could not start video recording')),
       ));
       return;
     }
-    _recordingStartMillis = DateTime.now().millisecondsSinceEpoch;
     if (_backgroundMusicPath != null && Platform.isAndroid) {
       unawaited(const MethodChannel('snapshot_pro/media').invokeMethod<bool>(
         'startBackgroundMusic',
@@ -525,9 +563,6 @@ class _CameraScreenState extends State<CameraScreen>
         return false;
       }));
     }
-    _recordingStopwatch
-      ..reset()
-      ..start();
     _recordingTimer?.cancel();
     setState(() {
       _recordingSeconds = 0;
@@ -571,7 +606,14 @@ class _CameraScreenState extends State<CameraScreen>
     var finalVideoPath = video.path;
     if (Platform.isAndroid) {
       await const MethodChannel('snapshot_pro/media').invokeMethod<void>('stopBackgroundMusic').catchError((_) {});
-      if ((_backgroundMusicPath != null && _musicVolume > 0) || _isTimestampTemplate(_selectedTemplate)) {
+      final needsCreativeExport =
+          (_backgroundMusicPath != null && _musicVolume > 0) ||
+          _isTimestampTemplate(_selectedTemplate) ||
+          (_selectedTemplate != null && !_isTimestampTemplate(_selectedTemplate)) ||
+          _selectedSticker != null ||
+          _selectedEffect != null ||
+          (provider.currentFilter != 'natural' && provider.currentFilter != 'original');
+      if (needsCreativeExport) {
         try {
           if (mounted) setState(() => _composingVideo = true);
           finalVideoPath = await const MethodChannel('snapshot_pro/media').invokeMethod<String>(
@@ -583,6 +625,12 @@ class _CameraScreenState extends State<CameraScreen>
               'timestampTemplate': _isTimestampTemplate(_selectedTemplate) ? _selectedTemplate : null,
               'language': AppLocalizations.of(context).locale.languageCode,
               'recordingStartMillis': _recordingStartMillis,
+              'filterId': provider.currentFilter,
+              'effectId': _selectedEffect,
+              'frameTemplateId': (_selectedTemplate != null && !_isTimestampTemplate(_selectedTemplate))
+                  ? _selectedTemplate : null,
+              'stickerId': _selectedSticker,
+              'faceSamples': _videoFaceSamples,
             },
           ) ?? video.path;
         } on PlatformException catch (error) {
