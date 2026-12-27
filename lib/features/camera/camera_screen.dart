@@ -1719,6 +1719,27 @@ ColorFilter _previewEffectColor(String? id) {
         0, 0, .88, 0, 28,
         0, 0, 0, 1, 0,
       ]);
+    case 'sunlight':
+      return const ColorFilter.matrix(<double>[
+        1.08, .02, 0, 0, 18,
+        .02, 1.02, 0, 0, 10,
+        0, 0, .88, 0, -2,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'dreamy':
+      return const ColorFilter.matrix(<double>[
+        .94, 0, 0, 0, 22,
+        0, .94, 0, 0, 22,
+        0, 0, .94, 0, 22,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'noir':
+      return const ColorFilter.matrix(<double>[
+        .255, .715, .072, 0, -18,
+        .255, .715, .072, 0, -18,
+        .255, .715, .072, 0, -18,
+        0, 0, 0, 1, 0,
+      ]);
     default:
       return const ColorFilter.mode(Colors.transparent, BlendMode.dst);
   }
@@ -1789,6 +1810,41 @@ ColorFilter _filterColor(String id) {
         1.28, 0, 0, 0, -18,
         0, 1.28, 0, 0, -18,
         0, 0, 1.28, 0, -18,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'sepia':
+      return const ColorFilter.matrix(<double>[
+        .393, .769, .189, 0, 0,
+        .349, .686, .168, 0, 0,
+        .272, .534, .131, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'rose':
+      return const ColorFilter.matrix(<double>[
+        1.10, .02, .04, 0, 5,
+        .02, .96, .02, 0, 0,
+        .04, .01, 1.08, 0, 4,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'teal':
+      return const ColorFilter.matrix(<double>[
+        .92, .02, .02, 0, 0,
+        .02, 1.04, .02, 0, 2,
+        .02, .08, 1.12, 0, 8,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'pastel':
+      return const ColorFilter.matrix(<double>[
+        .92, .03, .03, 0, 18,
+        .03, .92, .03, 0, 18,
+        .03, .03, .92, 0, 18,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'cinematic':
+      return const ColorFilter.matrix(<double>[
+        1.12, .02, -.04, 0, -8,
+        -.02, 1.04, .02, 0, 1,
+        .02, .06, .92, 0, 3,
         0, 0, 0, 1, 0,
       ]);
     case 'natural':
