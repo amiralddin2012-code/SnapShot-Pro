@@ -241,6 +241,11 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'soft','icon':'✨','ar':'ناعم','en':'Soft'},
         {'id':'dramatic','icon':'🌙','ar':'درامي','en':'Dramatic'},
         {'id':'retro','icon':'🎞️','ar':'ريترو','en':'Retro'},
+        {'id':'sepia','icon':'🟤','ar':'سيبيا','en':'Sepia'},
+        {'id':'rose','icon':'🌸','ar':'وردي','en':'Rose'},
+        {'id':'teal','icon':'🩵','ar':'تركواز','en':'Teal'},
+        {'id':'pastel','icon':'🫧','ar':'باستيل','en':'Pastel'},
+        {'id':'cinematic','icon':'🎬','ar':'سينمائي','en':'Cinematic'},
       ],
       'templates': [
         {'id':'none','icon':'□','ar':'بدون قالب','en':'No frame'},
@@ -248,6 +253,9 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'gold','icon':'✧','ar':'إطار ذهبي','en':'Gold frame'},
         {'id':'film','icon':'▤','ar':'شريط سينمائي','en':'Film frame'},
         {'id':'instant','icon':'▢','ar':'صورة فورية','en':'Instant photo'},
+        {'id':'polaroid','icon':'📸','ar':'بولارويد','en':'Polaroid'},
+        {'id':'neon','icon':'💠','ar':'نيون','en':'Neon frame'},
+        {'id':'minimal','icon':'⬜','ar':'إطار بسيط','en':'Minimal frame'},
       ],
       'effects': [
         {'id':'none','icon':'○','ar':'بدون مؤثر','en':'No effect'},
@@ -256,6 +264,9 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'fade','icon':'🌫️','ar':'باهت','en':'Fade'},
         {'id':'glow','icon':'✨','ar':'توهج ناعم','en':'Soft glow'},
         {'id':'matte','icon':'🪶','ar':'مطفي','en':'Matte'},
+        {'id':'sunlight','icon':'🌅','ar':'ضوء الشمس','en':'Sunlight'},
+        {'id':'dreamy','icon':'💫','ar':'حالم','en':'Dreamy'},
+        {'id':'noir','icon':'🎭','ar':'نوار','en':'Noir'},
       ],
       'stickers': [
         {'id':'none','icon':'○','ar':'بدون ملصق','en':'No sticker'},
@@ -266,6 +277,10 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'❤️','icon':'❤️','ar':'قلب','en':'Heart'},
         {'id':'⭐','icon':'⭐','ar':'نجمة','en':'Star'},
         {'id':'🦋','icon':'🦋','ar':'فراشة','en':'Butterfly'},
+        {'id':'🌈','icon':'🌈','ar':'قوس قزح','en':'Rainbow'},
+        {'id':'🌻','icon':'🌻','ar':'عباد الشمس','en':'Sunflower'},
+        {'id':'💎','icon':'💎','ar':'ماسة','en':'Diamond'},
+        {'id':'🎀','icon':'🎀','ar':'فيونكة','en':'Bow'},
       ],
     };
     final title = tool == 'filters'
@@ -1193,6 +1208,18 @@ class _CameraScreenState extends State<CameraScreen>
               const Positioned.fill(
                 child: IgnorePointer(child: CustomPaint(painter: _LiveGrainPainter())),
               ),
+            if (_selectedEffect == 'sunlight')
+              Positioned.fill(child: IgnorePointer(child: DecoratedBox(
+                decoration: BoxDecoration(gradient: LinearGradient(
+                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [const Color(0xFFFFD18A).withOpacity(.25), Colors.transparent, Colors.transparent],
+                  stops: const [0, .48, 1],
+                )),
+              ))),
+            if (_selectedEffect == 'dreamy')
+              Positioned.fill(child: IgnorePointer(child: DecoratedBox(
+                decoration: BoxDecoration(color: Colors.white.withOpacity(.10)),
+              ))),
             if (_showFocusIndicator && _focusPoint != null)
               Positioned(
                 left: _focusPoint!.dx - 40,
@@ -1444,6 +1471,19 @@ class _TemplateOverlayPainter extends CustomPainter {
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, 8, 11, 8), const Radius.circular(2)), hole);
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, size.height - 16, 11, 8), const Radius.circular(2)), hole);
       }
+    } else if (templateId == 'polaroid') {
+      final frame = Paint()..color = const Color(0xFFF8F5EA);
+      canvas.drawRect(rect.deflate(8), frame);
+      canvas.drawRect(Rect.fromLTWH(18, 18, size.width - 36, size.height - 108),
+        Paint()..color = Colors.black.withOpacity(.08));
+    } else if (templateId == 'neon') {
+      final cyan = Paint()..color = const Color(0xFF40EBFF)..style = PaintingStyle.stroke..strokeWidth = 3;
+      final pink = Paint()..color = const Color(0xFFFF37BE)..style = PaintingStyle.stroke..strokeWidth = 1.5;
+      canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(8), const Radius.circular(16)), cyan);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(15), const Radius.circular(12)), pink);
+    } else if (templateId == 'minimal') {
+      final frame = Paint()..color = Colors.white.withOpacity(.82)..style = PaintingStyle.stroke..strokeWidth = 2;
+      canvas.drawRect(rect.deflate(12), frame);
     } else if (templateId == 'instant') {
       final fill = Paint()..color = Colors.white.withOpacity(.10);
       canvas.drawRect(Rect.fromLTWH(10, size.height - 76, size.width - 20, 66), fill);
