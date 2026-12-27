@@ -141,9 +141,9 @@ class _CameraScreenState extends State<CameraScreen>
     _lastVideoFaceSampleMs = elapsed;
     _videoFaceSamples.add(<String, double>{
       'timeMs': elapsed.toDouble(),
-      'centerX': ((left + right) / 2 / frameWidth).clamp(0.0, 1.0),
-      'top': (top / frameHeight).clamp(0.0, 1.0),
-      'width': width.clamp(.02, .9),
+      'centerX': ((left + right) / 2 / frameWidth).clamp(0.0, 1.0).toDouble(),
+      'top': (top / frameHeight).clamp(0.0, 1.0).toDouble(),
+      'width': width.clamp(.02, .9).toDouble(),
       'roll': (face['roll'] as num?)?.toDouble() ?? 0,
       'yaw': (face['yaw'] as num?)?.toDouble() ?? 0,
     });
