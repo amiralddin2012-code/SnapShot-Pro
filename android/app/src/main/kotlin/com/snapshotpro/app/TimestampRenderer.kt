@@ -37,8 +37,11 @@ internal object TimestampRenderer {
 
     fun draw(canvas: Canvas, width: Int, height: Int, templateId: String,
              language: String, timestampMillis: Long) {
+        drawText(canvas, width, height, format(templateId, timestampMillis, language))
+    }
+
+    private fun drawText(canvas: Canvas, width: Int, height: Int, text: String) {
         if (width <= 0 || height <= 0) return
-        val text = format(templateId, timestampMillis, language)
         val horizontalPadding = (width * 0.035f).coerceAtLeast(12f)
         val verticalPadding = (width * 0.018f).coerceAtLeast(7f)
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -88,12 +91,20 @@ internal object TimestampRenderer {
         return output.absolutePath
     }
 
-    @UnstableApi
+    @OptIn(UnstableApi::class)
     fun videoOverlay(templateId: String, language: String, startTimeMillis: Long): CanvasOverlay {
         return object : CanvasOverlay(true) {
+            private var lastSecond = Long.MIN_VALUE
+            private var cachedText = ""
+
             override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
                 val timestamp = startTimeMillis + presentationTimeUs / 1000L
-                draw(canvas, canvas.width, canvas.height, templateId, language, timestamp)
+                val second = timestamp / 1000L
+                if (second != lastSecond) {
+                    cachedText = format(templateId, timestamp, language)
+                    lastSecond = second
+                }
+                drawText(canvas, canvas.width, canvas.height, cachedText)
             }
         }
     }
