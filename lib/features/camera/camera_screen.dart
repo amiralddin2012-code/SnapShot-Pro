@@ -853,7 +853,7 @@ class _CameraScreenState extends State<CameraScreen>
                       tooltip: isArabic ? 'إزالة' : 'Remove',
                       onPressed: provider.isRecording ? null : () {
                         setState(() { _backgroundMusicPath = null; _backgroundMusicName = null; });
-                        refreshSheet();
+                        refreshSheet(() {});
                       },
                       icon: const Icon(Icons.close, color: Colors.white70),
                     ),
@@ -870,7 +870,7 @@ class _CameraScreenState extends State<CameraScreen>
                         _backgroundMusicPath = selected['path'] as String?;
                         _backgroundMusicName = selected['name'] as String?;
                       });
-                      refreshSheet();
+                      refreshSheet(() {});
                     }
                   } on PlatformException catch (error) {
                     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -893,7 +893,7 @@ class _CameraScreenState extends State<CameraScreen>
                 activeColor: const Color(0xFFFFFC00),
                 onChanged: _backgroundMusicPath == null ? null : (value) {
                   setState(() => _musicVolume = value);
-                  refreshSheet();
+                  refreshSheet(() {});
                   if (provider.isRecording) {
                     const MethodChannel('snapshot_pro/media').invokeMethod<void>(
                       'setBackgroundMusicVolume', {'volume': value}).catchError((_) {});
@@ -919,7 +919,7 @@ class _CameraScreenState extends State<CameraScreen>
                         : 'Microphone was not enabled. Check the app microphone permission.'),
                     ));
                   }
-                  refreshSheet();
+                  refreshSheet(() {});
                 },
               ),
               if (provider.isRecording)
