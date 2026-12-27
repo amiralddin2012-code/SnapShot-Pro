@@ -314,8 +314,6 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'🦊','icon':'🦊','ar':'ثعلب','en':'Fox'},
         {'id':'🐸','icon':'🐸','ar':'ضفدع','en':'Frog'},
         {'id':'🌙','icon':'🌙','ar':'هلال','en':'Moon'},
-        {'id':'🦊','icon':'🦊','ar':'ثعلب','en':'Fox'},
-        {'id':'🐸','icon':'🐸','ar':'ضفدع','en':'Frog'},
       ],
     };
     final title = tool == 'filters'
