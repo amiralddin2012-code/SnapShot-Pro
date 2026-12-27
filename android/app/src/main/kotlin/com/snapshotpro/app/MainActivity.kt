@@ -137,6 +137,8 @@ class MainActivity: FlutterActivity() {
                         val recordingStartMillis = call.argument<Number>("recordingStartMillis")
                             ?.toLong() ?: System.currentTimeMillis()
                         val filterId = call.argument<String>("filterId") ?: "natural"
+                        val filterStrength = (call.argument<Number>("filterStrength")?.toFloat() ?: 1f).coerceIn(0f, 1f)
+                        val effectStrength = (call.argument<Number>("effectStrength")?.toFloat() ?: 1f).coerceIn(0f, 1f)
                         val effectId = call.argument<String>("effectId")
                         val frameTemplateId = call.argument<String>("frameTemplateId")
                         val stickerId = call.argument<String>("stickerId")
@@ -159,7 +161,7 @@ class MainActivity: FlutterActivity() {
                             VideoCompositionProcessor.export(
                                 this, videoPath, musicPath, musicVolume,
                                 timestampTemplate, language, recordingStartMillis,
-                                filterId, effectId, frameTemplateId, stickerId, faceSamples
+                                filterId, effectId, filterStrength, effectStrength, frameTemplateId, stickerId, faceSamples
                             ) { outputPath, errorMessage ->
                                 if (outputPath != null) result.success(outputPath)
                                 else result.error("VIDEO_COMPOSITION_FAILED", errorMessage, null)
