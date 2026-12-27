@@ -77,6 +77,10 @@ internal object TimestampRenderer {
         val source = BitmapFactory.decodeFile(path)
             ?: throw IllegalArgumentException("Unable to decode captured photo")
         val bitmap = source.copy(Bitmap.Config.ARGB_8888, true)
+            ?: run {
+                source.recycle()
+                throw IllegalStateException("Could not allocate timestamp bitmap")
+            }
         source.recycle()
         draw(Canvas(bitmap), bitmap.width, bitmap.height, templateId, language, System.currentTimeMillis())
         val sourceFile = File(path)
