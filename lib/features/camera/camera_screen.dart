@@ -157,7 +157,9 @@ class _CameraScreenState extends State<CameraScreen>
     _flashAnimation.dispose();
     _menuAutoCloseTimer?.cancel();
     _recordingTimer?.cancel();
+    _timestampTimer?.cancel();
     _captureHoldTimer?.cancel();
+    const MethodChannel('snapshot_pro/media').invokeMethod<void>('stopBackgroundMusic').catchError((_) {});
     _recordingStopwatch.stop();
     _faceSubscription?.cancel();
     super.dispose();
