@@ -50,7 +50,7 @@ dependencies {
     implementation 'androidx.multidex:multidex:2.0.1'
     // Media3 composes microphone and background music into the final MP4
     // and burns dynamic date/time overlays into exported video.
-    def media3Version = "1.11.1"
+    def media3Version = "1.9.5"
     implementation "androidx.media3:media3-common:${media3Version}"
     implementation "androidx.media3:media3-effect:${media3Version}"
     implementation "androidx.media3:media3-transformer:${media3Version}"
