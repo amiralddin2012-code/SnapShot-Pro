@@ -154,8 +154,10 @@ internal object NativeCameraXBridge {
             val filterId = call.argument<String>("filterId") ?: "original"
             val effectId = call.argument<String>("effectId") ?: "none"
             val matrix = ColorMatrix()
-            val filter = filterMatrix(filterId)
-            val effect = effectMatrix(effectId)
+            val filterStrength = (call.argument<Double>("filterStrength") ?: 1.0).toFloat().coerceIn(0f, 1f)
+            val effectStrength = (call.argument<Double>("effectStrength") ?: 1.0).toFloat().coerceIn(0f, 1f)
+            val filter = filterMatrix(filterId)?.let { blendMatrix(it, filterStrength) }
+            val effect = effectMatrix(effectId)?.let { blendMatrix(it, effectStrength) }
             if (filter == null && effect == null) {
                 view.setLayerType(View.LAYER_TYPE_NONE, null)
             } else {
@@ -172,6 +174,16 @@ internal object NativeCameraXBridge {
         } catch (error: Exception) {
             Log.e(TAG, "Could not apply live preview color matrix", error)
             result.error("PREVIEW_LOOK_FAILED", error.message, null)
+        }
+    }
+
+    private fun blendMatrix(matrix: FloatArray, strength: Float): FloatArray {
+        val identity = floatArrayOf(
+            1f,0f,0f,0f,0f, 0f,1f,0f,0f,0f,
+            0f,0f,1f,0f,0f, 0f,0f,0f,1f,0f
+        )
+        return FloatArray(20) { index ->
+            identity[index] + (matrix[index] - identity[index]) * strength
         }
     }
 
