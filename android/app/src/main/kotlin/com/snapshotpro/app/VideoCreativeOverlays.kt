@@ -110,18 +110,18 @@ internal class VideoStickerOverlay(
         setShadowLayer(8f, 0f, 2f, Color.BLACK)
     }
 
+    private var sampleIndex = 0
+
     override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
         if (samples.isEmpty()) return
         val timeMs = presentationTimeUs / 1000L
-        var before: FaceSample? = null
-        var after: FaceSample? = null
-        for (sample in samples) {
-            if (sample.timeMs <= timeMs) before = sample
-            else { after = sample; break }
+        while (sampleIndex < samples.lastIndex &&
+            samples[sampleIndex + 1].timeMs <= timeMs) {
+            sampleIndex++
         }
-        val a = before ?: samples.first()
+        val a = samples[sampleIndex]
         if (timeMs - a.timeMs > 550L || a.timeMs - timeMs > 250L) return
-        val b = after ?: a
+        val b = samples.getOrNull(sampleIndex + 1) ?: a
         val fraction = if (b.timeMs > a.timeMs) {
             ((timeMs - a.timeMs).toFloat() / (b.timeMs - a.timeMs).toFloat()).coerceIn(0f, 1f)
         } else 0f
