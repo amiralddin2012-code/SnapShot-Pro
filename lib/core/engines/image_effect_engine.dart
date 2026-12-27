@@ -65,7 +65,7 @@ class ImageEffectEngine {
     final matrix = _matrixFor(id, warmth);
     if (matrix == null || strength <= 0) return;
     for (var i = 0; i < matrix.length; i++) {
-      final identity = i % 4 == 0 ? 1.0 : 0.0;
+      final identity = i % 5 == 0 ? 1.0 : 0.0;
       matrix[i] = identity + (matrix[i] - identity) * strength;
     }
     for (final p in image) {
