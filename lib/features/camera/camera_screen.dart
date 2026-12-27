@@ -66,11 +66,22 @@ class _CameraScreenState extends State<CameraScreen>
   String? _selectedEffect;
   StreamSubscription<dynamic>? _faceSubscription;
   Map<String, dynamic>? _trackedFace;
+  String? _backgroundMusicPath;
+  String? _backgroundMusicName;
+  double _musicVolume = 0.35;
+  Timer? _timestampTimer;
+  DateTime _timestampNow = DateTime.now();
+  int _recordingStartMillis = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _timestampTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _isTimestampTemplate(_selectedTemplate)) {
+        setState(() => _timestampNow = DateTime.now());
+      }
+    });
     _shutterAnimation = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -249,6 +260,10 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'teal','icon':'🩵','ar':'تركواز','en':'Teal'},
         {'id':'pastel','icon':'🫧','ar':'باستيل','en':'Pastel'},
         {'id':'cinematic','icon':'🎬','ar':'سينمائي','en':'Cinematic'},
+        {'id':'sunset','icon':'🌇','ar':'غروب','en':'Sunset'},
+        {'id':'emerald','icon':'💚','ar':'زمردي','en':'Emerald'},
+        {'id':'lavender','icon':'💜','ar':'لافندر','en':'Lavender'},
+        {'id':'midnight','icon':'🌌','ar':'منتصف الليل','en':'Midnight'},
       ],
       'templates': [
         {'id':'none','icon':'□','ar':'بدون قالب','en':'No frame'},
@@ -259,6 +274,10 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'polaroid','icon':'📸','ar':'بولارويد','en':'Polaroid'},
         {'id':'neon','icon':'💠','ar':'نيون','en':'Neon frame'},
         {'id':'minimal','icon':'⬜','ar':'إطار بسيط','en':'Minimal frame'},
+        {'id':'date_stamp','icon':'📅','ar':'التاريخ','en':'Date stamp'},
+        {'id':'time_stamp','icon':'🕒','ar':'الوقت','en':'Time stamp'},
+        {'id':'weekday_stamp','icon':'📆','ar':'اليوم','en':'Weekday stamp'},
+        {'id':'datetime_stamp','icon':'🗓️','ar':'التاريخ والوقت واليوم','en':'Date + time + day'},
       ],
       'effects': [
         {'id':'none','icon':'○','ar':'بدون مؤثر','en':'No effect'},
@@ -270,6 +289,9 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'sunlight','icon':'🌅','ar':'ضوء الشمس','en':'Sunlight'},
         {'id':'dreamy','icon':'💫','ar':'حالم','en':'Dreamy'},
         {'id':'noir','icon':'🎭','ar':'نوار','en':'Noir'},
+        {'id':'bloom','icon':'🌼','ar':'بلوم','en':'Bloom'},
+        {'id':'light_leak','icon':'🌤️','ar':'تسرب ضوئي','en':'Light leak'},
+        {'id':'frost','icon':'❄️','ar':'صقيع ناعم','en':'Soft frost'},
       ],
       'stickers': [
         {'id':'none','icon':'○','ar':'بدون ملصق','en':'No sticker'},
@@ -284,6 +306,9 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'🌻','icon':'🌻','ar':'عباد الشمس','en':'Sunflower'},
         {'id':'💎','icon':'💎','ar':'ماسة','en':'Diamond'},
         {'id':'🎀','icon':'🎀','ar':'فيونكة','en':'Bow'},
+        {'id':'🦊','icon':'🦊','ar':'ثعلب','en':'Fox'},
+        {'id':'🐸','icon':'🐸','ar':'ضفدع','en':'Frog'},
+        {'id':'🌙','icon':'🌙','ar':'هلال','en':'Moon'},
       ],
     };
     final title = tool == 'filters'
@@ -335,8 +360,10 @@ class _CameraScreenState extends State<CameraScreen>
                       provider.setFilter(item['id']!);
                       _syncNativePreviewLook(provider);
                     } else if (tool == 'templates') {
-                      setState(() => _selectedTemplate =
-                          item['id'] == 'none' ? null : item['id']);
+                      setState(() {
+                        _selectedTemplate = item['id'] == 'none' ? null : item['id'];
+                        if (_isTimestampTemplate(_selectedTemplate)) _timestampNow = DateTime.now();
+                      });
                     } else if (tool == 'effects') {
                       setState(() => _selectedEffect =
                           item['id'] == 'none' ? null : item['id']);
@@ -478,6 +505,20 @@ class _CameraScreenState extends State<CameraScreen>
       ));
       return;
     }
+    _recordingStartMillis = DateTime.now().millisecondsSinceEpoch;
+    if (_backgroundMusicPath != null && Platform.isAndroid) {
+      try {
+        await const MethodChannel('snapshot_pro/media').invokeMethod<bool>(
+          'startBackgroundMusic',
+          {'path': _backgroundMusicPath, 'volume': _musicVolume},
+        );
+      } on PlatformException catch (error) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text((isArabic ? 'تعذر تشغيل الموسيقى: ' : 'Could not play music: ') +
+              (error.message ?? error.code)),
+        ));
+      }
+    }
     _recordingStopwatch
       ..reset()
       ..start();
@@ -514,11 +555,37 @@ class _CameraScreenState extends State<CameraScreen>
       _recordingBlinkVisible = true;
     });
     if (video == null) {
+      await const MethodChannel('snapshot_pro/media').invokeMethod<void>('stopBackgroundMusic').catchError((_) {});
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(provider.cameraError ??
             (isArabic ? 'فشل حفظ تسجيل الفيديو' : 'Video recording failed')),
       ));
       return;
+    }
+    var finalVideoPath = video.path;
+    if (Platform.isAndroid) {
+      await const MethodChannel('snapshot_pro/media').invokeMethod<void>('stopBackgroundMusic').catchError((_) {});
+      if (_backgroundMusicPath != null || _isTimestampTemplate(_selectedTemplate)) {
+        try {
+          finalVideoPath = await const MethodChannel('snapshot_pro/media').invokeMethod<String>(
+            'composeVideo',
+            {
+              'videoPath': video.path,
+              'musicPath': _backgroundMusicPath,
+              'musicVolume': _musicVolume,
+              'timestampTemplate': _isTimestampTemplate(_selectedTemplate) ? _selectedTemplate : null,
+              'language': AppLocalizations.of(context).locale.languageCode,
+              'recordingStartMillis': _recordingStartMillis,
+            },
+          ) ?? video.path;
+        } on PlatformException catch (error) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text((isArabic ? 'تعذر دمج الموسيقى/القالب، سيتم حفظ الفيديو الأصلي: ' : 'Video mix failed; saving original: ') +
+                (error.message ?? error.code)),
+          ));
+          finalVideoPath = video.path;
+        }
+      }
     }
     if (Platform.isAndroid) {
       try {
@@ -537,7 +604,7 @@ class _CameraScreenState extends State<CameraScreen>
         }
         await const MethodChannel('snapshot_pro/media').invokeMethod<String>(
           'saveVideo',
-          <String, Object>{'path': video.path},
+          <String, Object>{'path': finalVideoPath},
         );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -554,7 +621,7 @@ class _CameraScreenState extends State<CameraScreen>
       }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text((isArabic ? 'تم حفظ الفيديو: ' : 'Video saved: ') + video.path),
+        content: Text((isArabic ? 'تم حفظ الفيديو: ' : 'Video saved: ') + finalVideoPath),
       ));
     }
   }
@@ -595,7 +662,7 @@ class _CameraScreenState extends State<CameraScreen>
             frameHeight > 0 && faceWidthRatio > 0 && faceWidthRatio < .9;
         final stickerX = stickerAnchorValid ? (faceLeft + faceRight) / (2 * frameWidth) : null;
         final stickerY = stickerAnchorValid ? (faceTop / frameHeight) - faceWidthRatio * .0464 : null;
-        final processedPath = await compute(_processPhotoInBackground, <String, Object?>{
+        var processedPath = await compute(_processPhotoInBackground, <String, Object?>{
           'inputPath': photo.path,
           'filterId': provider.currentFilter,
           'beauty': provider.beautyLevel,
@@ -606,6 +673,15 @@ class _CameraScreenState extends State<CameraScreen>
           'stickerY': stickerY,
           'stickerSizeRatio': stickerAnchorValid ? faceWidthRatio * .58 : null,
         });
+        if (_isTimestampTemplate(_selectedTemplate) && Platform.isAndroid) {
+          final language = AppLocalizations.of(context).locale.languageCode;
+          processedPath = await const MethodChannel('snapshot_pro/media')
+              .invokeMethod<String>('stampPhoto', {
+                'path': processedPath,
+                'templateId': _selectedTemplate,
+                'language': language,
+              }) ?? processedPath;
+        }
         if (mounted) _showPreviewScreen(processedPath);
       } catch (error) {
         if (mounted) {
@@ -633,6 +709,158 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
+
+  bool _isTimestampTemplate(String? id) =>
+      id == 'date_stamp' || id == 'time_stamp' ||
+      id == 'weekday_stamp' || id == 'datetime_stamp';
+
+  String _timestampPreviewText() {
+    final now = _timestampNow;
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    final weekdays = isArabic
+        ? const ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
+        : const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final day = weekdays[now.weekday - 1];
+    final date = '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+    final hour = now.hour % 12 == 0 ? 12 : now.hour % 12;
+    final time = '${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')} ${now.hour >= 12 ? (isArabic ? 'م' : 'PM') : (isArabic ? 'ص' : 'AM')}';
+    switch (_selectedTemplate) {
+      case 'date_stamp': return date;
+      case 'time_stamp': return time;
+      case 'weekday_stamp': return day;
+      default: return '$day  •  $date\n$time';
+    }
+  }
+
+  Widget _buildTimestampPreview() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    decoration: BoxDecoration(
+      color: Colors.black.withOpacity(.62),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Colors.white24),
+    ),
+    child: Text(_timestampPreviewText(),
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: Colors.white, fontSize: 13,
+        fontWeight: FontWeight.w700, shadows: [Shadow(blurRadius: 4, color: Colors.black)])),
+  );
+
+  Future<void> _showMusicSheet() async {
+    if (!Platform.isAndroid) return;
+    final provider = context.read<CameraProvider>();
+    final isArabic = AppLocalizations.of(context).locale.languageCode == 'ar';
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF202020),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, refreshSheet) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20,
+              MediaQuery.of(context).viewInsets.bottom + 24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 42, height: 4,
+                decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(4))),
+              const SizedBox(height: 18),
+              Row(children: [
+                const Icon(Icons.music_note, color: Color(0xFFFFFC00), size: 28),
+                const SizedBox(width: 10),
+                Text(isArabic ? 'موسيقى الخلفية' : 'Background music',
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              ]),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  const Icon(Icons.audiotrack, color: Colors.white70),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(_backgroundMusicName ??
+                    (isArabic ? 'لم يتم اختيار مقطع موسيقي' : 'No music selected'),
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white))),
+                  if (_backgroundMusicPath != null)
+                    IconButton(
+                      tooltip: isArabic ? 'إزالة' : 'Remove',
+                      onPressed: provider.isRecording ? null : () {
+                        setState(() { _backgroundMusicPath = null; _backgroundMusicName = null; });
+                        refreshSheet();
+                      },
+                      icon: const Icon(Icons.close, color: Colors.white70),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: provider.isRecording ? null : () async {
+                  try {
+                    final selected = await const MethodChannel('snapshot_pro/media')
+                        .invokeMapMethod<String, dynamic>('pickMusic');
+                    if (selected != null && mounted) {
+                      setState(() {
+                        _backgroundMusicPath = selected['path'] as String?;
+                        _backgroundMusicName = selected['name'] as String?;
+                      });
+                      refreshSheet();
+                    }
+                  } on PlatformException catch (error) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(error.message ?? (isArabic ? 'تعذر اختيار الموسيقى' : 'Could not choose music'))));
+                  }
+                },
+                icon: const Icon(Icons.library_music),
+                label: Text(isArabic ? 'اختيار أغنية من الاستديو' : 'Choose music from device'),
+              )),
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(child: Text(isArabic ? 'مستوى صوت الموسيقى' : 'Music volume',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+                Text('${(_musicVolume * 100).round()}%',
+                  style: const TextStyle(color: Color(0xFFFFFC00), fontWeight: FontWeight.bold)),
+              ]),
+              Slider(
+                value: _musicVolume,
+                min: 0, max: 1, divisions: 20,
+                activeColor: const Color(0xFFFFFC00),
+                onChanged: _backgroundMusicPath == null ? null : (value) {
+                  setState(() => _musicVolume = value);
+                  refreshSheet();
+                  if (provider.isRecording) {
+                    const MethodChannel('snapshot_pro/media').invokeMethod<void>(
+                      'setBackgroundMusicVolume', {'volume': value}).catchError((_) {});
+                  }
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeColor: const Color(0xFFFFFC00),
+                title: Text(isArabic ? 'تسجيل صوت الميكروفون مع الموسيقى' : 'Record microphone with music',
+                  style: const TextStyle(color: Colors.white)),
+                subtitle: Text(isArabic
+                    ? 'أوقفه لتسجيل الموسيقى وحدها دون صوت الميكروفون'
+                    : 'Turn off to record music without microphone audio',
+                  style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                value: provider.audioEnabled,
+                onChanged: provider.isRecording ? null : (value) async {
+                  await provider.setAudioEnabled(value);
+                  refreshSheet();
+                },
+              ),
+              if (provider.isRecording)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(isArabic ? 'لا يمكن تغيير مصدر الصوت أثناء التسجيل' : 'Audio source cannot be changed while recording',
+                    style: const TextStyle(color: Colors.amber, fontSize: 12)),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _showQuickLanguagePicker() async {
     final app = context.read<AppProvider>();
@@ -1050,6 +1278,7 @@ class _CameraScreenState extends State<CameraScreen>
                               _quickMenuItem(icon: Icons.face_retouching_natural, label: isArabic ? 'تجميل الوجه' : 'Face beauty', onTap: () { _closeQuickMenu(); _showBeautySheet(); }),
                               _quickMenuItem(icon: provider.gridEnabled ? Icons.grid_on : Icons.grid_off, label: isArabic ? 'الشبكة' : 'Grid', onTap: () { _closeQuickMenu(); provider.toggleGrid(); }),
                               _quickMenuItem(icon: Icons.timer_outlined, label: isArabic ? 'المؤقت' : 'Timer', onTap: () { _closeQuickMenu(); _showQuickTimerPicker(provider); }),
+                              _quickMenuItem(icon: Icons.music_note, label: isArabic ? 'الموسيقى' : 'Music', onTap: () { _closeQuickMenu(); _showMusicSheet(); }),
                               _quickMenuItem(icon: Icons.language, label: isArabic ? 'اللغات' : 'Languages', onTap: () { _closeQuickMenu(); _showQuickLanguagePicker(); }),
                               _quickMenuItem(icon: provider.audioEnabled ? Icons.mic : Icons.mic_off,
                                 label: isArabic ? 'صوت الفيديو' : 'Video audio',
@@ -1260,13 +1489,18 @@ class _CameraScreenState extends State<CameraScreen>
               ),
 
 
-            if (_selectedTemplate != null)
+            if (_selectedTemplate != null && !_isTimestampTemplate(_selectedTemplate))
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
                     painter: _TemplateOverlayPainter(_selectedTemplate!),
                   ),
                 ),
+              ),
+            if (_isTimestampTemplate(_selectedTemplate))
+              Positioned(
+                left: 18, right: 18, bottom: 118,
+                child: IgnorePointer(child: Center(child: _buildTimestampPreview())),
               ),
             if (Platform.isAndroid && _selectedSticker != null && _selectedSticker != 'none')
               _buildTrackedStickerOverlay(),
