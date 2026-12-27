@@ -136,10 +136,30 @@ class MainActivity: FlutterActivity() {
                         val language = call.argument<String>("language") ?: "en"
                         val recordingStartMillis = call.argument<Number>("recordingStartMillis")
                             ?.toLong() ?: System.currentTimeMillis()
+                        val filterId = call.argument<String>("filterId") ?: "natural"
+                        val effectId = call.argument<String>("effectId")
+                        val frameTemplateId = call.argument<String>("frameTemplateId")
+                        val stickerId = call.argument<String>("stickerId")
+                        val faceSamples = (call.argument<List<Map<String, Any?>>>("faceSamples") ?: emptyList())
+                            .mapNotNull { sample ->
+                                val time = (sample["timeMs"] as? Number)?.toLong() ?: return@mapNotNull null
+                                val centerX = (sample["centerX"] as? Number)?.toFloat() ?: return@mapNotNull null
+                                val top = (sample["top"] as? Number)?.toFloat() ?: return@mapNotNull null
+                                val width = (sample["width"] as? Number)?.toFloat() ?: return@mapNotNull null
+                                FaceSample(
+                                    time,
+                                    centerX,
+                                    top,
+                                    width,
+                                    (sample["roll"] as? Number)?.toFloat() ?: 0f,
+                                    (sample["yaw"] as? Number)?.toFloat() ?: 0f
+                                )
+                            }
                         try {
                             VideoCompositionProcessor.export(
                                 this, videoPath, musicPath, musicVolume,
-                                timestampTemplate, language, recordingStartMillis
+                                timestampTemplate, language, recordingStartMillis,
+                                filterId, effectId, frameTemplateId, stickerId, faceSamples
                             ) { outputPath, errorMessage ->
                                 if (outputPath != null) result.success(outputPath)
                                 else result.error("VIDEO_COMPOSITION_FAILED", errorMessage, null)
