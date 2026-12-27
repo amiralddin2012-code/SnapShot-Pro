@@ -11,6 +11,8 @@ class ImageEffectEngine {
     required String inputPath,
     required String filterId,
     double beauty = 0,
+    double filterStrength = 1.0,
+    double effectStrength = 1.0,
     double warmth = 0,
     String? templateId,
     String? stickerId,
@@ -24,9 +26,13 @@ class ImageEffectEngine {
     if (decoded == null) throw const FormatException('Unsupported image format');
     // Apply EXIF orientation before filters/overlays so saved output matches preview.
     final output = img.bakeOrientation(decoded);
-    _applyFilter(output, filterId, warmth);
+    _applyFilter(output, filterId, warmth, filterStrength.clamp(0.0, 1.0));
     if (beauty > 0) _applyBeauty(output, beauty.clamp(0.0, 1.0));
-    if (effectId != null && effectId != 'none') _applyCreativeEffect(output, effectId);
+    if (effectId != null && effectId != 'none' && effectStrength > 0) {
+      final beforeEffect = img.Image.from(output);
+      _applyCreativeEffect(output, effectId);
+      _blendImages(output, beforeEffect, effectStrength.clamp(0.0, 1.0));
+    }
     if (templateId != null && templateId != 'none') _applyFrame(output, templateId);
     if (stickerId != null && stickerId != 'none') {
       _applySticker(output, stickerId, centerX: stickerX, centerY: stickerY, sizeRatio: stickerSizeRatio);
@@ -42,9 +48,26 @@ class ImageEffectEngine {
     return outputPath;
   }
 
-  void _applyFilter(img.Image image, String id, double warmth) {
+  void _blendImages(img.Image output, img.Image original, double strength) {
+    final amount = strength.clamp(0.0, 1.0);
+    for (var y = 0; y < output.height; y++) {
+      for (var x = 0; x < output.width; x++) {
+        final a = output.getPixel(x, y), b = original.getPixel(x, y);
+        output.setPixelRgb(x, y,
+          _clamp8(b.r * (1 - amount) + a.r * amount),
+          _clamp8(b.g * (1 - amount) + a.g * amount),
+          _clamp8(b.b * (1 - amount) + a.b * amount));
+      }
+    }
+  }
+
+  void _applyFilter(img.Image image, String id, double warmth, double strength) {
     final matrix = _matrixFor(id, warmth);
-    if (matrix == null) return;
+    if (matrix == null || strength <= 0) return;
+    for (var i = 0; i < matrix.length; i++) {
+      final identity = i % 4 == 0 ? 1.0 : 0.0;
+      matrix[i] = identity + (matrix[i] - identity) * strength;
+    }
     for (final p in image) {
       final r = p.r.toDouble(), g = p.g.toDouble(), b = p.b.toDouble();
       final nr = _clamp8(matrix[0] * r + matrix[1] * g + matrix[2] * b + matrix[3]);
