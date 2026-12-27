@@ -52,6 +52,7 @@ class _CameraScreenState extends State<CameraScreen>
   int? _countdownValue;
   bool _captureInProgress = false;
   bool _processingPhoto = false;
+  bool _composingVideo = false;
   Timer? _menuAutoCloseTimer;
   Timer? _recordingTimer;
   int _recordingSeconds = 0;
@@ -513,17 +514,18 @@ class _CameraScreenState extends State<CameraScreen>
     }
     _recordingStartMillis = DateTime.now().millisecondsSinceEpoch;
     if (_backgroundMusicPath != null && Platform.isAndroid) {
-      try {
-        await const MethodChannel('snapshot_pro/media').invokeMethod<bool>(
-          'startBackgroundMusic',
-          {'path': _backgroundMusicPath, 'volume': _musicVolume},
-        );
-      } on PlatformException catch (error) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text((isArabic ? 'تعذر تشغيل الموسيقى: ' : 'Could not play music: ') +
-              (error.message ?? error.code)),
-        ));
-      }
+      unawaited(const MethodChannel('snapshot_pro/media').invokeMethod<bool>(
+        'startBackgroundMusic',
+        {'path': _backgroundMusicPath, 'volume': _musicVolume},
+      ).catchError((Object error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text((isArabic ? 'تعذر تشغيل الموسيقى: ' : 'Could not play music: ') +
+                error.toString()),
+          ));
+        }
+        return false;
+      }));
     }
     _recordingStopwatch
       ..reset()
@@ -573,6 +575,7 @@ class _CameraScreenState extends State<CameraScreen>
       await const MethodChannel('snapshot_pro/media').invokeMethod<void>('stopBackgroundMusic').catchError((_) {});
       if ((_backgroundMusicPath != null && _musicVolume > 0) || _isTimestampTemplate(_selectedTemplate)) {
         try {
+          if (mounted) setState(() => _composingVideo = true);
           finalVideoPath = await const MethodChannel('snapshot_pro/media').invokeMethod<String>(
             'composeVideo',
             {
@@ -590,6 +593,8 @@ class _CameraScreenState extends State<CameraScreen>
                 (error.message ?? error.code)),
           ));
           finalVideoPath = video.path;
+        } finally {
+          if (mounted) setState(() => _composingVideo = false);
         }
       }
     }
@@ -1516,6 +1521,24 @@ class _CameraScreenState extends State<CameraScreen>
               Positioned(
                 left: 18, right: 18, bottom: 118,
                 child: IgnorePointer(child: Center(child: _buildTimestampPreview())),
+              ),
+            if (_composingVideo)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withOpacity(.72),
+                  child: Center(child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(color: Color(0xFFFFFC00)),
+                      const SizedBox(height: 14),
+                      Text(AppLocalizations.of(context).locale.languageCode == 'ar'
+                        ? 'جارٍ دمج الموسيقى والصوت وتجهيز الفيديو...'
+                        : 'Mixing audio and preparing video...',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    ],
+                  )),
+                ),
               ),
             if (Platform.isAndroid && _selectedSticker != null && _selectedSticker != 'none')
               _buildTrackedStickerOverlay(),
