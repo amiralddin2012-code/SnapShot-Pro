@@ -48,6 +48,12 @@ dependencies {
     // CameraX exposes ListenableFuture in its public API; keep Guava on the app compile classpath.
     implementation "com.google.guava:guava:33.3.1-android"
     implementation 'androidx.multidex:multidex:2.0.1'
+    // Media3 composes microphone and background music into the final MP4
+    // and burns dynamic date/time overlays into exported video.
+    def media3Version = "1.11.1"
+    implementation "androidx.media3:media3-common:${media3Version}"
+    implementation "androidx.media3:media3-effect:${media3Version}"
+    implementation "androidx.media3:media3-transformer:${media3Version}"
 
     def cameraxVersion = "1.5.3"
     implementation "androidx.camera:camera-camera2:${cameraxVersion}"
