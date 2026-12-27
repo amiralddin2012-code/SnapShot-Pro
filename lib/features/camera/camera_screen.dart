@@ -274,6 +274,8 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'polaroid','icon':'📸','ar':'بولارويد','en':'Polaroid'},
         {'id':'neon','icon':'💠','ar':'نيون','en':'Neon frame'},
         {'id':'minimal','icon':'⬜','ar':'إطار بسيط','en':'Minimal frame'},
+        {'id':'corner_gold','icon':'✣','ar':'زوايا ذهبية','en':'Gold corners'},
+        {'id':'white_frame','icon':'▢','ar':'إطار أبيض','en':'White frame'},
         {'id':'date_stamp','icon':'📅','ar':'التاريخ','en':'Date stamp'},
         {'id':'time_stamp','icon':'🕒','ar':'الوقت','en':'Time stamp'},
         {'id':'weekday_stamp','icon':'📆','ar':'اليوم','en':'Weekday stamp'},
@@ -309,6 +311,8 @@ class _CameraScreenState extends State<CameraScreen>
         {'id':'🦊','icon':'🦊','ar':'ثعلب','en':'Fox'},
         {'id':'🐸','icon':'🐸','ar':'ضفدع','en':'Frog'},
         {'id':'🌙','icon':'🌙','ar':'هلال','en':'Moon'},
+        {'id':'🦊','icon':'🦊','ar':'ثعلب','en':'Fox'},
+        {'id':'🐸','icon':'🐸','ar':'ضفدع','en':'Frog'},
       ],
     };
     final title = tool == 'filters'
@@ -565,7 +569,7 @@ class _CameraScreenState extends State<CameraScreen>
     var finalVideoPath = video.path;
     if (Platform.isAndroid) {
       await const MethodChannel('snapshot_pro/media').invokeMethod<void>('stopBackgroundMusic').catchError((_) {});
-      if (_backgroundMusicPath != null || _isTimestampTemplate(_selectedTemplate)) {
+      if ((_backgroundMusicPath != null && _musicVolume > 0) || _isTimestampTemplate(_selectedTemplate)) {
         try {
           finalVideoPath = await const MethodChannel('snapshot_pro/media').invokeMethod<String>(
             'composeVideo',
@@ -721,9 +725,18 @@ class _CameraScreenState extends State<CameraScreen>
         ? const ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
         : const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     final day = weekdays[now.weekday - 1];
-    final date = '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+    String localizeDigits(String value) {
+      if (!isArabic) return value;
+      const western = '0123456789';
+      const eastern = '٠١٢٣٤٥٦٧٨٩';
+      for (var i = 0; i < western.length; i++) {
+        value = value.replaceAll(western[i], eastern[i]);
+      }
+      return value;
+    }
+    final date = localizeDigits('${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}');
     final hour = now.hour % 12 == 0 ? 12 : now.hour % 12;
-    final time = '${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')} ${now.hour >= 12 ? (isArabic ? 'م' : 'PM') : (isArabic ? 'ص' : 'AM')}';
+    final time = localizeDigits('${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}') + ' ${now.hour >= 12 ? (isArabic ? 'م' : 'PM') : (isArabic ? 'ص' : 'AM')}';
     switch (_selectedTemplate) {
       case 'date_stamp': return date;
       case 'time_stamp': return time;
@@ -1738,6 +1751,21 @@ class _TemplateOverlayPainter extends CustomPainter {
       final pink = Paint()..color = const Color(0xFFFF37BE)..style = PaintingStyle.stroke..strokeWidth = 1.5;
       canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(8), const Radius.circular(16)), cyan);
       canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(15), const Radius.circular(12)), pink);
+    } else if (templateId == 'corner_gold' || templateId == 'white_frame') {
+      final paint = Paint()
+        ..color = templateId == 'corner_gold' ? const Color(0xFFE8BE56) : Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = templateId == 'corner_gold' ? 3 : 2;
+      const length = 38.0;
+      for (final x in [14.0, size.width - 14]) {
+        for (final y in [14.0, size.height - 14]) {
+          final sx = x < size.width / 2 ? 1.0 : -1.0;
+          final sy = y < size.height / 2 ? 1.0 : -1.0;
+          canvas.drawLine(Offset(x, y), Offset(x + sx * length, y), paint);
+          canvas.drawLine(Offset(x, y), Offset(x, y + sy * length), paint);
+        }
+      }
+      if (templateId == 'white_frame') canvas.drawRect(rect.deflate(9), paint);
     } else if (templateId == 'minimal') {
       final frame = Paint()..color = Colors.white.withOpacity(.82)..style = PaintingStyle.stroke..strokeWidth = 2;
       canvas.drawRect(rect.deflate(12), frame);
@@ -1992,6 +2020,27 @@ ColorFilter _previewEffectColor(String? id) {
         .255, .715, .072, 0, -18,
         0, 0, 0, 1, 0,
       ]);
+    case 'bloom':
+      return const ColorFilter.matrix(<double>[
+        1.08, 0, 0, 0, 12,
+        0, 1.06, 0, 0, 12,
+        0, 0, 1.04, 0, 12,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'light_leak':
+      return const ColorFilter.matrix(<double>[
+        1.10, .02, .02, 0, 28,
+        .02, 1.02, .02, 0, 14,
+        .02, .02, .92, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'frost':
+      return const ColorFilter.matrix(<double>[
+        .90, .03, .10, 0, 18,
+        .02, 1.02, .04, 0, 18,
+        .08, .10, 1.18, 0, 30,
+        0, 0, 0, 1, 0,
+      ]);
     default:
       return const ColorFilter.mode(Colors.transparent, BlendMode.dst);
   }
@@ -2097,6 +2146,34 @@ ColorFilter _filterColor(String id) {
         1.12, .02, -.04, 0, -8,
         -.02, 1.04, .02, 0, 1,
         .02, .06, .92, 0, 3,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'sunset':
+      return const ColorFilter.matrix(<double>[
+        1.18, .03, 0, 0, 10,
+        .02, 1.02, 0, 0, 2,
+        0, 0, .82, 0, -8,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'emerald':
+      return const ColorFilter.matrix(<double>[
+        .94, .04, .02, 0, 0,
+        .02, 1.12, .04, 0, 4,
+        .04, .08, .92, 0, 0,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'lavender':
+      return const ColorFilter.matrix(<double>[
+        1.02, .02, .08, 0, 4,
+        .02, .94, .06, 0, 0,
+        .06, .02, 1.14, 0, 8,
+        0, 0, 0, 1, 0,
+      ]);
+    case 'midnight':
+      return const ColorFilter.matrix(<double>[
+        .78, .02, .08, 0, -12,
+        .02, .84, .12, 0, -8,
+        .08, .12, 1.18, 0, 8,
         0, 0, 0, 1, 0,
       ]);
     case 'natural':
