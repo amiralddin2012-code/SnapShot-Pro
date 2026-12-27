@@ -28,14 +28,15 @@ import java.io.File
 internal object VideoCompositionProcessor {
     private var activeTransformer: Transformer? = null
 
-    private fun colorEffects(filterId: String, effectId: String?): List<Effect> {
+    private fun colorEffects(filterId: String, effectId: String?, filterStrength: Float, effectStrength: Float): List<Effect> {
         val result = mutableListOf<Effect>()
+        var strength = filterStrength.coerceIn(0f, 1f)
         fun rgb(red: Float, green: Float, blue: Float) {
             result.add(
                 RgbAdjustment.Builder()
-                    .setRedScale(red)
-                    .setGreenScale(green)
-                    .setBlueScale(blue)
+                    .setRedScale(1f + (red - 1f) * strength)
+                    .setGreenScale(1f + (green - 1f) * strength)
+                    .setBlueScale(1f + (blue - 1f) * strength)
                     .build()
             )
         }
@@ -56,13 +57,14 @@ internal object VideoCompositionProcessor {
             "lavender" -> rgb(1.02f, .96f, 1.13f)
             "midnight" -> { rgb(.82f, .86f, 1.15f); result.add(Brightness(-.08f)) }
         }
+        strength = effectStrength.coerceIn(0f, 1f)
         when (effectId) {
-            "fade", "matte", "dreamy" -> result.add(Brightness(.07f))
-            "sunlight" -> { rgb(1.07f, 1.02f, .94f); result.add(Brightness(.08f)) }
-            "noir" -> { result.add(RgbFilter.createGrayscaleFilter()); result.add(Contrast(.24f)) }
-            "bloom", "glow" -> { result.add(Brightness(.10f)); result.add(Contrast(.08f)) }
-            "light_leak" -> { rgb(1.08f, 1.02f, .94f); result.add(Brightness(.06f)) }
-            "frost" -> { rgb(.93f, 1.02f, 1.15f); result.add(Brightness(.04f)) }
+            "fade", "matte", "dreamy" -> result.add(Brightness(.07f * strength))
+            "sunlight" -> { rgb(1.07f, 1.02f, .94f); result.add(Brightness(.08f * strength)) }
+            "noir" -> { result.add(RgbFilter.createGrayscaleFilter()); result.add(Contrast(.24f * strength)) }
+            "bloom", "glow" -> { result.add(Brightness(.10f * strength)); result.add(Contrast(.08f * strength)) }
+            "light_leak" -> { rgb(1.08f, 1.02f, .94f); result.add(Brightness(.06f * strength)) }
+            "frost" -> { rgb(.93f, 1.02f, 1.15f); result.add(Brightness(.04f * strength)) }
         }
         return result
     }
@@ -77,6 +79,8 @@ internal object VideoCompositionProcessor {
         recordingStartMillis: Long,
         filterId: String,
         effectId: String?,
+        filterStrength: Float,
+        effectStrength: Float,
         frameTemplateId: String?,
         stickerId: String?,
         faceSamples: List<FaceSample>,
@@ -86,7 +90,7 @@ internal object VideoCompositionProcessor {
         require(videoFile.isFile) { "Recorded video file was not found" }
         val outputFile = File(context.cacheDir, "SnapShot_Final_${System.currentTimeMillis()}.mp4")
         val videoEffects = mutableListOf<Effect>()
-        videoEffects.addAll(colorEffects(filterId, effectId))
+        videoEffects.addAll(colorEffects(filterId, effectId, filterStrength, effectStrength))
         val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
         if (!timestampTemplate.isNullOrBlank()) {
             overlays.add(TimestampRenderer.videoOverlay(timestampTemplate, language, recordingStartMillis))
